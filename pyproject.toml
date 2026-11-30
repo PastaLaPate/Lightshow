@@ -13,19 +13,19 @@ dependencies = [
   "mido[ports-rtmidi]>=1.3.3",
   "numpy>=2.5.4",
   "pydantic-extra-types>=2.11.1",
-  "pydantic[email]>=2.14.1",
+  "pydantic[email]>=2.14.4",
   "pyinstaller>=6.22.3",
   "pyopengl>=3.1.10",
   "pyopengl-accelerate>=3.1.10",
   "pyqtgraph>=0.14.0",
   "pyside6>=6.12.0",
   "requests>=2.34.2",
-  "semver>=3.1.0",
+  "semver>=3.2.0",
   "soundcard>=0.4.6",
   "soundfile>=0.14.0",
-  "ty>=0.0.91",
+  "ty>=0.0.112",
   "websocket-client>=1.9.2",
-  "winrt-runtime>=3.2.1 ; platform_system == \"Windows\"",
+  "winrt-runtime>=4.2.1 ; platform_system == \"Windows\"",
   "winrt-windows-foundation>=3.2.1 ; platform_system == \"Windows\"",
   "winrt-windows-foundation-collections>=3.2.1 ; platform_system == \"Windows\"",
   "winrt-windows-media>=3.2.1 ; platform_system == \"Windows\"",
@@ -40,13 +40,13 @@ cz_conventional_chore = "scripts.cz_conventional_chore:ConventionalChoreCz"
 
 [dependency-groups]
 dev = [
-  "commitizen>=4.19.2",
+  "commitizen>=4.20.1",
   "import-linter>=2.15",
   "isort>=9.0.1",
   "pre-commit>=4.7.0",
   "rope>=1.15.0",
   "ruff>=0.17.2",
-  "ty>=0.0.91",
+  "ty>=0.0.112",
 ]
 
 [build-system]
