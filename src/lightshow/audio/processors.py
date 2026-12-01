@@ -22,7 +22,9 @@ class SpectrumProcessor(Processor):
     def process(self, data) -> AudioData:
         arr = np.asarray(data, dtype=np.float32)
         if arr.size == 0:
-            return AudioData(np.zeros(self.chunk_size // 2 + 1))
+            return AudioData(
+                np.zeros(self.chunk_size // 2 + 1), self.sample_rate, self.chunk_size
+            )
 
         max_abs = float(np.abs(arr).max())
         if max_abs > 1.01:
@@ -31,7 +33,9 @@ class SpectrumProcessor(Processor):
             arr = arr / max_abs
 
         fft_result = np.fft.rfft(arr)
-        power_spectrum = np.square(np.abs(fft_result)) * self.sensitivity
+        power_spectrum = (
+            np.square(np.abs(fft_result) * (1024 / self.chunk_size)) * self.sensitivity
+        )
 
         # Restore attack/decay smoothing to preserve transients
         if self._prev is None or self._prev.shape != power_spectrum.shape:
@@ -46,4 +50,4 @@ class SpectrumProcessor(Processor):
             + (1 - self.decay) * power_spectrum[~rising]
         )
 
-        return AudioData(self._prev.copy())
+        return AudioData(self._prev.copy(), self.sample_rate, self.chunk_size)

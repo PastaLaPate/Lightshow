@@ -14,8 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from lightshow.audio.events import audio_events
-from lightshow.audio.streams import AAudioStreamHandler
-from lightshow.audio.types import AudioDevice
+from lightshow.audio.types import AAudioStreamHandler, AudioDevice
 from lightshow.core.config import _Settings, global_config
 from lightshow.core.logger import Logger
 from lightshow.gui.panels.logs import Logs

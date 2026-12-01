@@ -18,9 +18,14 @@ that contract so detectors and device packets work unchanged.
 - New `FileAudioStreamHandler` + `FileAudioCapture` implementing the
   same `AAudioStreamHandler` / `AAudioCapture` contract as the loopback
   ones.
-- Extract the shared queue/listener plumbing of `LoopbackAudioCapture`
-  (bounded queue, `process_queued_samples`, listener management) into a
-  `QueuedAudioCapture` base so the file capture does not duplicate it.
+- DONE (prep refactor): the abstraction they plug into is in place.
+  `QueuedAudioCapture` carries all queue/listener plumbing — a new
+  source only implements `_capture_loop()` and optionally
+  `_normalize_samples()`. `QueuedAudioStreamHandler` carries reinit
+  threading, listener bookkeeping and start/stop semantics — a new
+  handler only implements `setup_device()` and `_create_capture()`.
+  Headless contract checks: `scripts/debug_audio_pipeline.py`
+  (synthetic checks + `--loopback` end-to-end probe).
 - Decode with `soundfile` (bundles libsndfile >= 1.2: wav/mp3/flac/ogg —
   mp3 round-trip verified) to mono float32, resampled to 44.1 kHz so
   every existing detector (they assume 44100 / 1024 / mono) keeps
@@ -36,8 +41,8 @@ that contract so detectors and device packets work unchanged.
 - UI (audio panel): a "Play file..." button opening a file dialog;
   loopback and file sources are mutually exclusive; Start/Stop Stream
   drives whichever source is active.
-- Verify with a headless script (pattern of `scripts/debug_audio.py`)
-  using a fake player sink, plus one short audible test.
+- Verify by extending `scripts/debug_audio_pipeline.py`: fake player
+  sink first, plus one short audible test (`--loopback` pattern).
 
 ### 2. Transport UI
 - Progress bar + play/pause/seek on the audio panel for file playback.

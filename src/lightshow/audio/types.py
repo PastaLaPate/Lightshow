@@ -118,6 +118,9 @@ class AAudioCapture(ABC):
 
 
 class AAudioStreamHandler(ABC):
+    chunk_size: int
+    sample_rate: int
+
     def __init__(self, processor: type[Processor]):
         pass
 
@@ -153,8 +156,8 @@ class AudioListener(ABC):
         self.stream_handler = stream_handler
         self.stream_handler.add_device_change_listener(self.on_device_change)
         self.channels: int = 1
-        self.chunk_size: int = 1024
-        self.sample_rate: int = 44100
+        self.chunk_size: int = stream_handler.chunk_size
+        self.sample_rate: int = stream_handler.sample_rate
         super().__init__()
 
     def on_device_change(self, capture: AAudioCapture) -> None:

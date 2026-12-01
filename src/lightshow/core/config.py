@@ -201,10 +201,19 @@ class _Settings:
     CHUNK_SIZE: Setting[int] = Setting(
         id="audio.general.chunk_size",
         name="Chunk Size",
-        description="Number of audio frames per processing buffer",
+        description="Number of audio frames per processing buffer (applied when streaming restarts)",
         type=int,
         default=1024,
         options=[256, 512, 1024, 2048, 4096],
+    )
+
+    SAMPLE_RATE: Setting[int] = Setting(
+        id="audio.general.sample_rate",
+        name="Sample Rate",
+        description="Audio capture sample rate in Hz (applied when streaming restarts)",
+        type=int,
+        default=44100,
+        options=[22050, 44100, 48000, 96000],
     )
 
     # ── Audio > Beat detection ────────────────────────────────────────────────
@@ -306,6 +315,7 @@ SETTINGS_CATEGORIES: list[SettingListItem] = [
                 settings=[
                     SETTINGS.SENSITIVITY,
                     SETTINGS.CHUNK_SIZE,
+                    SETTINGS.SAMPLE_RATE,
                 ],
             ),
             SettingTab(

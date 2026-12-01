@@ -5,8 +5,10 @@ from lightshow.audio.detectors.methods.detection_method import DetectionMethod
 class AverageDifference(DetectionMethod):
     def __init__(
         self,
+        sample_rate: int = 44100,
+        chunk_size: int = 1024,
     ):
-        super().__init__(1.75, 44100, 1024, 20.0, [0, 2], 0.25)
+        super().__init__(1.75, sample_rate, chunk_size, 20.0, [0, 2], 0.25)
 
     @classmethod
     def name(cls):

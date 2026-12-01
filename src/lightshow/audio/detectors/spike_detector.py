@@ -2,8 +2,7 @@ from collections import deque
 from enum import Enum
 
 from lightshow.audio.processors import SpectrumProcessor
-from lightshow.audio.streams import AAudioCapture, AAudioStreamHandler
-from lightshow.audio.types import AudioData
+from lightshow.audio.types import AAudioCapture, AAudioStreamHandler, AudioData
 
 
 class DetectionType(Enum):
@@ -34,18 +33,22 @@ class SpikeDetector:
         if freq_range is None:
             freq_range = [0, 3]
         AudioHandler.add_device_change_listener(self.on_device_change)
-        chunks_per_second = int(44100 / 1024)
+        chunks_per_second = AudioHandler.sample_rate / AudioHandler.chunk_size
         if not chunks_per_second or chunks_per_second <= 0:
             raise ValueError("Chunks per second must be a positive non-nul int.")
         self.chunks_per_second = chunks_per_second
         self.sensitivity = sensitivity
         self.p_window_size = window_size
-        self.window_size = int(window_size * chunks_per_second)
+        self.window_size = max(1, int(window_size * chunks_per_second))
         self.energy_history = deque(maxlen=self.window_size)
         self.freq_range = freq_range
         self.bin_range = (
-            SpectrumProcessor.hz_to_bin(self.freq_range[0], 44100, 1024),
-            SpectrumProcessor.hz_to_bin(self.freq_range[1], 44100, 1024),
+            SpectrumProcessor.hz_to_bin(
+                self.freq_range[0], AudioHandler.sample_rate, AudioHandler.chunk_size
+            ),
+            SpectrumProcessor.hz_to_bin(
+                self.freq_range[1], AudioHandler.sample_rate, AudioHandler.chunk_size
+            ),
         )
         self.detection_type = detection_type
         self.detecting = False
@@ -57,8 +60,8 @@ class SpikeDetector:
         self.cooldown_counter = 0
 
     def on_device_change(self, device: AAudioCapture):
-        self.chunks_per_second = int(device.sample_rate / device.chunk_size)
-        self.window_size = int(self.p_window_size * self.chunks_per_second)
+        self.chunks_per_second = device.sample_rate / device.chunk_size
+        self.window_size = max(1, int(self.p_window_size * self.chunks_per_second))
         self.energy_history = deque(maxlen=self.window_size)
         self.min_frame_duration = int(
             self.p_min_frame_duration * self.chunks_per_second
@@ -80,7 +83,7 @@ class SpikeDetector:
         self.energy_history.clear()
 
     def detect(self, data: AudioData, append_current_energy=True):
-        current_energy = data.get_ps_mean(self.bin_range)
+        current_energy = data.get_hz_mean(*self.freq_range)
         if append_current_energy:
             self.energy_history.append(current_energy)
         if len(self.energy_history) < 1:

@@ -187,7 +187,7 @@ class LowsModulator(ColorTransformer):
         self._last_t = now
 
         try:
-            lows = audio_data.get_ps_mean([0, 2])
+            lows = audio_data.get_hz_mean(0, 86.1328125)
             self.peak_energy = max(
                 self.peak_energy * 0.5 ** (dt / self.PEAK_HALF_LIFE), lows, 1.0
             )

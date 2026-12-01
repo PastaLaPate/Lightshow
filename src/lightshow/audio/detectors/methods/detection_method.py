@@ -17,17 +17,28 @@ class DetectionMethod(ABC):
         if bin_range is None:
             bin_range = [0, 2]
 
-        self.sample_rate = sample_rate
-        self.chunk_size = chunk_size
-        self.chunks_per_second = sample_rate / chunk_size
-
         self.window_size = window_size
-        self.energy_history = deque(maxlen=int(window_size * self.chunks_per_second))
+        self.cooldown_time = cooldown_time
+        self.configure(sample_rate, chunk_size)
 
         self.sensitivity = sensitivity
         self.bin_range = bin_range
 
-        self.cooldown_frame_duration = int(cooldown_time * self.chunks_per_second)
+        self.cooldown_counter = 0
+        self.was_above = False
+
+    def configure(self, sample_rate: int, chunk_size: int) -> None:
+        if sample_rate <= 0 or chunk_size <= 0:
+            raise ValueError("Audio chunk size and sample rate must be positive")
+        self.sample_rate = sample_rate
+        self.chunk_size = chunk_size
+        self.chunks_per_second = sample_rate / chunk_size
+        self.energy_history = deque(
+            maxlen=max(7, int(self.window_size * self.chunks_per_second))
+        )
+        self.cooldown_frame_duration = max(
+            1, int(self.cooldown_time * self.chunks_per_second)
+        )
         self.cooldown_counter = 0
         self.was_above = False
 
@@ -52,7 +63,7 @@ class DetectionMethod(ABC):
     def register_energy(
         self, audio_data: AudioData, append_current_energy=True
     ) -> float:
-        current_energy = audio_data.get_ps_mean(self.bin_range)
+        current_energy = audio_data.get_hz_mean(0, 86.1328125)
         if append_current_energy:
             self.energy_history.append(current_energy)
         return current_energy

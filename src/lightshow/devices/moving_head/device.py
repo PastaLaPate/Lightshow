@@ -101,9 +101,12 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
         self._packet_thread_running = False
 
     def test_connection(self) -> bool:
+        # /config exists on every firmware version and doubles as a health
+        # check. The old /resetIndexCounter probe died with the packet
+        # dedupe feature.
         try:
-            result = requests.post(
-                f"http://{self.config.ip}:{self.config.http_port}/resetIndexCounter",
+            result = requests.get(
+                f"http://{self.config.ip}:{self.config.http_port}/config",
                 timeout=5,
             )
         except requests.RequestException:
@@ -120,7 +123,7 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
                 self.packetIndex = 0
                 self.logger.info(f"Successfully tested connection to {self.config.ip}")
             else:
-                raise ConnectionError("Not received resetIndex, ip problem?")
+                raise ConnectionError("Device did not answer /config, ip problem?")
         except ConnectionError as e:
             self.logger.error(f"Error connecting to {self.config.ip}: {e}")
             notifications.error.emit(

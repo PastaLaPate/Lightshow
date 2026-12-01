@@ -42,6 +42,7 @@ class FrequenciesVisualizer(QWidget):
         nyquist = sample_rate / 2
         self.sample_rate = sample_rate
         self.f_min = float(f_min)
+        self._requested_f_max = f_max
         self.f_max = float(min(f_max or nyquist, nyquist))
         self.n_points = n_points
         self._attack = attack
@@ -68,6 +69,15 @@ class FrequenciesVisualizer(QWidget):
         self._timer.setInterval(max(1, 1000 // fps))
         self._timer.timeout.connect(self._render)
         self._timer.start()
+
+    def set_sample_rate(self, sample_rate: int) -> None:
+        if sample_rate == self.sample_rate:
+            return
+        self.sample_rate = sample_rate
+        nyquist = sample_rate / 2
+        self.f_max = float(min(self._requested_f_max or nyquist, nyquist))
+        self._n_bins = -1
+        self._setup_log_x_axis()
 
     def _setup_ui(self) -> None:
         pg.setConfigOption("antialias", True)

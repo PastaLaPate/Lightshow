@@ -10,11 +10,11 @@ logger = Logger.for_class("PercentileDetection")
 
 
 class Percentile(DetectionMethod):
-    def __init__(self):
+    def __init__(self, sample_rate: int = 44100, chunk_size: int = 1024):
         super().__init__(
             sensitivity=1.75,
-            sample_rate=44100,
-            chunk_size=1024,
+            sample_rate=sample_rate,
+            chunk_size=chunk_size,
             window_size=10.0,
             bin_range=[0, 2],
             cooldown_time=0.25,
@@ -29,6 +29,9 @@ class Percentile(DetectionMethod):
         self.temp_energy_history = deque(maxlen=10)
 
         self.append_energy = False
+        self._update_baseline = True
+        self._update_baseline = True
+        self._update_baseline = True
 
     @classmethod
     def name(cls):
@@ -41,8 +44,8 @@ class Percentile(DetectionMethod):
                 self.temp_energy_history.clear()
             self.temp_energy_history.append(current_energy)
 
-        sub_energy = audio_data.get_ps_mean([0, 2])
-        transient_energy = audio_data.get_ps_mean([2, 5])
+        sub_energy = audio_data.get_hz_mean(0, 86.1328125)
+        transient_energy = audio_data.get_hz_mean(86.1328125, 215.33203125)
         transient_ratio = transient_energy / (sub_energy + 1e-9)
 
         if self.cooldown_counter > 0:

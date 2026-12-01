@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from lightshow.audio.streams import LoopbackAudioStreamHandler
+from lightshow.audio.streams import QueuedAudioStreamHandler
 from lightshow.core.config import SETTINGS_CATEGORIES, _Settings, global_config
 from lightshow.core.events import notifications
 from lightshow.core.logger import Logger
@@ -40,7 +40,7 @@ class UIManager(QMainWindow):
     _instance = None
     _lock = threading.Lock()
 
-    def __init__(self, audio_listener, audio_handler: LoopbackAudioStreamHandler):
+    def __init__(self, audio_listener, audio_handler: QueuedAudioStreamHandler):
         super().__init__()
         self.logger = Logger("UIManager")
         self.listener = audio_listener
@@ -241,8 +241,7 @@ class UIManager(QMainWindow):
         # Process queued audio samples (from audio callback thread)
         if (
             self.audio_panel.is_streaming
-            and hasattr(self.audio_handler, "audio_capture")
-            and self.audio_handler.audio_capture
+            and self.audio_handler.audio_capture is not None
         ):
             try:
                 self.audio_handler.audio_capture.process_queued_samples()

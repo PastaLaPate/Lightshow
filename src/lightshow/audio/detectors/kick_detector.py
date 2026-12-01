@@ -1,5 +1,6 @@
 from lightshow.audio.data import AudioData
 from lightshow.audio.detectors.methods.detection_method import DetectionMethod
+from lightshow.audio.detectors.methods.percentil import Percentile
 from lightshow.core.logger import Logger
 
 from .spike_detector import DetectionType, SpikeDetector
@@ -19,7 +20,17 @@ class KickDetector(SpikeDetector):
             250 / 1000,
         )
         self.was_above = False
-        self.detector = detection_method()
+        self.detector = detection_method(
+            AudioHandler.sample_rate, AudioHandler.chunk_size
+        )
+
+    def on_device_change(self, device):
+        super().on_device_change(device)
+        self.detector.configure(device.sample_rate, device.chunk_size)
+        if isinstance(self.detector, Percentile):
+            self.detector.smoothed_baseline = None
+            self.detector.temp_energy_history.clear()
+            self.detector._update_baseline = True
 
     def reset_state(self):
         """Reset detector state without clearing energy history."""

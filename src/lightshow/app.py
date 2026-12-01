@@ -117,11 +117,10 @@ class MainAudioListener(AudioListener):
             self.drop_detector.clear()
         if hasattr(self, "kick_visualizer") and self.kick_visualizer:
             self.gui_bridge.clear_visualizer_signal.emit()
-        if isinstance(self.stream_handler, LoopbackAudioStreamHandler):
+        capture = getattr(self.stream_handler, "audio_capture", None)
+        if capture is not None:
             try:
-                if self.stream_handler.audio_capture:
-                    self.stream_handler.audio_capture.audio_buffer.clear()
-                    self.stream_handler.audio_capture.sample_queue.queue.clear()
+                capture.clear_buffers()
             except AttributeError as e:
                 logger.error(str(e))
 
@@ -193,6 +192,7 @@ class MainAudioListener(AudioListener):
             )
         )
         if self.freq_visualizer:
+            self.freq_visualizer.set_sample_rate(self.sample_rate)
             self.freq_visualizer(data)
         if self.music_paused:
             return True
@@ -295,7 +295,9 @@ def main() -> None:
     timer.timeout.connect(lambda: None)
 
     listener.kick_visualizer = SpikeDetectorVisualizer(listener.kick_detector)
-    listener.freq_visualizer = FrequenciesVisualizer()
+    listener.freq_visualizer = FrequenciesVisualizer(
+        sample_rate=audio_handler.sample_rate
+    )
     listener.changed_visualizer_settings()
 
     UIManager.init_singleton(listener, audio_handler)
