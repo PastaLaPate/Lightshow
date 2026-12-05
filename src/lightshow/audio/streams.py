@@ -1,10 +1,14 @@
 import threading
+import time
 import traceback
 from collections.abc import Callable
+from contextlib import nullcontext
+from pathlib import Path
 from queue import Full, Queue
 
 import numpy as np
 import soundcard as sc
+import soundfile as sf
 
 from lightshow.audio.events import audio_events
 from lightshow.audio.types import (
@@ -17,6 +21,8 @@ from lightshow.audio.types import (
 from lightshow.core.config import SETTINGS, Config
 from lightshow.core.events import notifications
 from lightshow.core.logger import Logger
+
+# TODO: Split this hell in multiple files: captures, etc
 
 # ---------------------------------------------------------------------------
 # QueuedAudioCapture
@@ -281,6 +287,67 @@ class LoopbackAudioCapture(QueuedAudioCapture):
         self.logger.info("Loopback capture thread stopped")
 
 
+class FileAudioCapture(QueuedAudioCapture):
+    """
+    Wraps a soundfile's stream and exposes the shared
+    QueuedAudioCapture interface (queue + listeners).
+    """
+
+    def __init__(
+        self,
+        processor: Processor,
+        stream_handler: AAudioStreamHandler,
+        path: Path,
+        speaker: sc._Speaker | None = None,
+        chunk_size: int = 1024,
+        max_buffer: int = 256,
+        channels: int = 1,
+        sample_rate: int = 44100,
+    ):
+        super().__init__(
+            processor=processor,
+            stream_handler=stream_handler,
+            chunk_size=chunk_size,
+            max_buffer=max_buffer,
+            channels=channels,
+            sample_rate=sample_rate,
+        )
+        self.path = path
+        self.speaker = speaker
+
+    def _capture_loop(self) -> None:
+        """Blocking capture loop - runs in a dedicated thread."""
+        self.logger.info("File capture thread started")
+        try:
+            with sf.SoundFile(self.path, "r") as f:
+                block_dur = self.chunk_size / f.samplerate
+                player_ctx = (
+                    self.speaker.player(f.samplerate, f.channels, self.chunk_size)
+                    if self.speaker
+                    else nullcontext()
+                )
+                with player_ctx as player:
+                    next_t = time.monotonic()
+                    while not self._stop_event.is_set():
+                        data = f.read(self.chunk_size, dtype="float32", always_2d=True)
+                        if len(data) == 0:
+                            break  # EOF (or loop: f.seek(0))
+                        self._enqueue(data.mean(axis=1))
+                        if player:
+                            player.play(data)  # blocks -> paced by the device
+                        else:
+                            next_t += block_dur
+                            time.sleep(max(0.0, next_t - time.monotonic()))
+        except Exception:  # noqa: BLE001
+            self.logger.error(f"File capture error: {traceback.format_exc()}")
+
+            notifications.error.emit(
+                "Audio Error",
+                f"File stream start failed: \n {traceback.format_exc()}",
+            )
+        self.logger.info("File capture thread stopped")
+
+
 # ---------------------------------------------------------------------------
 # QueuedAudioStreamHandler
 # ---------------------------------------------------------------------------
@@ -464,6 +531,83 @@ class LoopbackAudioStreamHandler(QueuedAudioStreamHandler):
             processor=processor,
             stream_handler=self,
             loopback_mic=self._loopback_mic,
+            chunk_size=self.chunk_size,
+            channels=self.channels,
+            sample_rate=self.sample_rate,
+        )
+
+    # ------------------------------------------------------------------
+    # Convenience
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def list_speakers() -> list[str]:
+        """Helper to enumerate available speaker names for speaker_id."""
+        return [s.name for s in sc.all_speakers()]
+
+
+class FileAudioStreamHandler(QueuedAudioStreamHandler):
+    """
+    Stream handler that plays file, may even output to speakers.
+
+    Usage
+    -----
+    handler = FileAudioStreamHandler(MyProcessor, config, path=Path("/path/to/music.mp3"))
+    handler.reinit_stream()
+
+    # Optionally pick a specific speaker (defaults to system default):
+    handler = FileAudioStreamHandler(MyProcessor, config, path=Path("/path/to/music.mp3"), speaker_id="Realtek")
+    """
+
+    def __init__(
+        self,
+        processor: type[Processor],
+        config: Config,
+        path: Path,
+        play_to: bool
+        | str = True,  # False: do not loopback, True: use default speaker, str: specific speaker id
+    ):
+        super().__init__(processor, config)
+        self.path = path
+
+        self._play_to: bool | str = play_to
+        self._speaker_to_play_to: sc._Speaker | None = None  # soundcard _Speaker object
+
+    # ------------------------------------------------------------------
+    # QueuedAudioStreamHandler contract
+    # ------------------------------------------------------------------
+
+    def setup_device(self) -> None:
+        """Resolve the soundcard target speaker. Also checks the music path exists"""
+        if self._play_to:
+            try:
+                speaker: sc._Speaker = (
+                    sc.default_speaker()
+                    if self._play_to == True
+                    else sc.get_speaker(self._play_to)
+                )
+                if not speaker:
+                    raise ValueError("No audio device found")
+                self._speaker_to_play_to = speaker
+
+                self.logger.debug(
+                    f"Loopback device: '{self._speaker_to_play_to.name}' ({self._speaker_to_play_to.id}) | "
+                    f"SR={self.sample_rate} | chunk={self.chunk_size}"
+                )
+
+            except Exception as e:
+                self.logger.error(f"setup_device failed: {e}")
+                raise
+        if not self.path.exists():
+            self.logger.error(f"Music file not found: {self.path!s}")
+            raise FileNotFoundError("Music file not found")
+
+    def _create_capture(self, processor: Processor) -> FileAudioCapture:
+        return FileAudioCapture(
+            processor=processor,
+            stream_handler=self,
+            path=self.path,
+            speaker=self._speaker_to_play_to,
             chunk_size=self.chunk_size,
             channels=self.channels,
             sample_rate=self.sample_rate,

@@ -19,7 +19,7 @@ class SpectrumProcessor(Processor):
     def hz_to_bin(freq_hz, sample_rate, fft_size):
         return int(freq_hz * fft_size / sample_rate)
 
-    def process(self, data) -> AudioData:
+    def process(self, data: np.ndarray) -> AudioData:
         arr = np.asarray(data, dtype=np.float32)
         if arr.size == 0:
             return AudioData(

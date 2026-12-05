@@ -18,6 +18,7 @@ from lightshow.audio.types import AAudioStreamHandler, AudioDevice
 from lightshow.core.config import _Settings, global_config
 from lightshow.core.logger import Logger
 from lightshow.gui.panels.logs import Logs
+from lightshow.gui.test_play import TestPlay
 from lightshow.gui.theme import style
 from lightshow.gui.utils import ui_signals
 
@@ -118,6 +119,8 @@ class AudioPanel(BasePanel):
             self.device_combo.setCurrentIndex(0)
         self.device_combo.currentTextChanged.connect(self._device_selection_callback)
         controls_layout.addWidget(self.device_combo)
+
+        controls_layout.addWidget(TestPlay())
 
         self.topLayout.addLayout(controls_layout)
 

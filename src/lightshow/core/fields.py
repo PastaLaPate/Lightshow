@@ -35,6 +35,7 @@ class FileFilters(StrEnum):
 
     # Groups & Media
     Images = "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"
+    Music = "Music (*.wav *.mp3 *.ogg *.opus *.flac)"
     Archives = "Archives (*.zip *.tar.gz *.tgz *.rar *.7z)"
     Documents = "Documents (*.pdf *.docx *.doc *.txt *.odt)"
 
