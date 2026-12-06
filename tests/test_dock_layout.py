@@ -1,5 +1,6 @@
 import os
 import unittest
+from typing import Any, cast
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -24,10 +25,12 @@ class Window(QMainWindow):
 class DockLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QApplication.instance() or QApplication([])
+        app = QApplication.instance() or QApplication([])
+        assert isinstance(app, QApplication)
+        cls.app = app
 
     def test_panels_are_dockable_and_can_be_reopened(self):
-        window = Window()
+        window = cast(Any, Window())
         window.logger = type("Logger", (), {"info": lambda *args: None})()
         window.audio_panel = Panel()
         window.devices_panel = Panel()
@@ -53,7 +56,7 @@ class DockLayoutTests(unittest.TestCase):
         window.close()
 
     def test_dock_icons_follow_theme_changes(self):
-        window = Window()
+        window = cast(Any, Window())
         window.logger = type("Logger", (), {"info": lambda *args: None})()
         window.audio_panel = Panel()
         window.devices_panel = Panel()

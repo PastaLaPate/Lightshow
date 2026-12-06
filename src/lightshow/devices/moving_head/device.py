@@ -38,13 +38,9 @@ class MovingHeadSettings(BaseDeviceSettings):
     http_port: int = IntField(
         "HTTP Port",
         "Connectivity",
-        default=8080,
-        connected_readonly=True,
-    )
-    udp_port: int = IntField(
-        "UDP Port",
-        "Connectivity",
-        default=1234,
+        default=80,
+        min=1,
+        max=65535,
         connected_readonly=True,
     )
 
@@ -76,6 +72,18 @@ class MovingHeadRuntime(ObservableModel):
     current_animation: str = RuntimeField("", "Current Animation")
     current_transformer: str = RuntimeField("", "Current Transformer")
     fps: int = RuntimeField(0, "FPS")
+    http_port: int = RuntimeField(0, "HTTP Port", "Firmware/Ports")
+    udp_port: int = RuntimeField(0, "UDP Port", "Firmware/Ports")
+    min_angle: int = RuntimeField(0, "Minimum Angle", "Firmware/Servo Limits")
+    max_angle: int = RuntimeField(0, "Maximum Angle", "Firmware/Servo Limits")
+    min_pulse_us: int = RuntimeField(0, "Minimum Pulse (µs)", "Firmware/Servo Limits")
+    max_pulse_us: int = RuntimeField(0, "Maximum Pulse (µs)", "Firmware/Servo Limits")
+    led_max_value: int = RuntimeField(0, "Maximum Value", "Firmware/LED Limits")
+    top_servo_pin: int = RuntimeField(0, "Top Servo", "Firmware/Pins")
+    base_servo_pin: int = RuntimeField(0, "Base Servo", "Firmware/Pins")
+    led_r_pin: int = RuntimeField(0, "LED Red", "Firmware/Pins")
+    led_g_pin: int = RuntimeField(0, "LED Green", "Firmware/Pins")
+    led_b_pin: int = RuntimeField(0, "LED Blue", "Firmware/Pins")
 
 
 class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
@@ -101,30 +109,71 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
         self._packet_thread_running = False
 
     def test_connection(self) -> bool:
-        # /config exists on every firmware version and doubles as a health
-        # check. The old /resetIndexCounter probe died with the packet
-        # dedupe feature.
         try:
             result = requests.get(
                 f"http://{self.config.ip}:{self.config.http_port}/config",
                 timeout=5,
             )
-        except requests.RequestException:
+            result.raise_for_status()
+            data = result.json()
+            ports, limits, pins = data["ports"], data["limits"], data["pins"]
+            servo, led = limits["servo"], limits["led"]
+            values = {
+                "http_port": ports["http"],
+                "udp_port": ports["udp"],
+                "min_angle": servo["min_angle"],
+                "max_angle": servo["max_angle"],
+                "min_pulse_us": servo["min_pulse_us"],
+                "max_pulse_us": servo["max_pulse_us"],
+                "led_max_value": led["max_value"],
+                "top_servo_pin": pins["top_servo"],
+                "base_servo_pin": pins["base_servo"],
+                "led_r_pin": pins["led_r"],
+                "led_g_pin": pins["led_g"],
+                "led_b_pin": pins["led_b"],
+            }
+            if any(type(value) is not int for value in values.values()):
+                raise ValueError("Firmware configuration values must be integers")
+            if not (
+                1 <= values["http_port"] <= 65535 and 1 <= values["udp_port"] <= 65535
+            ):
+                raise ValueError("Invalid firmware port")
+            if not (
+                0 <= values["min_angle"] < values["max_angle"] <= 180
+                and 0 < values["min_pulse_us"] < values["max_pulse_us"]
+                and values["led_max_value"] > 0
+                and all(
+                    values[name] >= 0
+                    for name in (
+                        "top_servo_pin",
+                        "base_servo_pin",
+                        "led_r_pin",
+                        "led_g_pin",
+                        "led_b_pin",
+                    )
+                )
+            ):
+                raise ValueError("Invalid firmware limits or pins")
+        except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+            self.logger.warning(f"Could not read firmware configuration: {e}")
             return False
-        return result.status_code == 200
+        for name, value in values.items():
+            setattr(self.runtime, name, value)
+        return True
 
     def connect_socket(self):
-        """Establish a persistent WebSocket connection."""
+        """Fetch the firmware configuration and open a UDP socket."""
         try:
             if self.test_connection():
                 self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 self.socket.settimeout(1)
-                self.addr = (self.config.ip, self.config.udp_port)
+                self.addr = (self.config.ip, self.runtime.udp_port)
+                self.controller.rebuild_animations()
                 self.packetIndex = 0
                 self.logger.info(f"Successfully tested connection to {self.config.ip}")
             else:
                 raise ConnectionError("Device did not answer /config, ip problem?")
-        except ConnectionError as e:
+        except OSError as e:
             self.logger.error(f"Error connecting to {self.config.ip}: {e}")
             notifications.error.emit(
                 "Connection Error",
@@ -136,7 +185,9 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
         self._packet_thread_running = False
         if self._packet_thread:
             self._packet_thread.join(timeout=1)
-        self.test_connection()
+        if self.socket:
+            self.socket.close()
+            self.socket = None
         return super().disconnect()
 
     def scan_for_device(self):
@@ -144,8 +195,9 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
 
     def init_device(self):
         """Initialize the device state (e.g. LED and base servo)."""
-        self.test_connection()
         self.connect_socket()
+        if not self.socket:
+            return False
         self.sendCommand(RGB(255, 255, 255))
         # Start packet processing thread
         self._start_packet_thread()
@@ -175,7 +227,7 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
                 threading.Event().wait(0.001)  # Sleep briefly if no packets
 
     def send_message(self, message: str):
-        """Send a JSON message over the UDP connection.
+        """Send a text packet over the UDP connection.
 
         If the connection is lost, this function will attempt to reconnect.
         """
@@ -186,12 +238,12 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
                 return
         try:
             if self.socket:
-                self.packetIndex += 1
+                self.packetIndex = (self.packetIndex + 1) & 0xFFFFFFFF
                 self.socket.sendto(
                     (f"{self.packetIndex};{message}").encode(), self.addr
                 )
 
-        except ConnectionError as e:
+        except OSError as e:
             self.logger.error(f"Error sending message : {e}")
             notifications.error.emit(
                 "Connection Error",
