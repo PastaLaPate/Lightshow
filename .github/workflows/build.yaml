@@ -139,7 +139,7 @@ jobs:
           packages: libgl1 libglib2.0-0 libdbus-1-3 \
             libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 \
-            libxkbcommon-x11-0 upx-ucl fuse libasound2-dev libjack-jackd2-dev
+            libxkbcommon-x11-0 upx-ucl libasound2-dev libjack-jackd2-dev
           version: 1.0
 
       - name: Install dependencies
@@ -178,6 +178,8 @@ jobs:
           chmod +x AppDir/usr/bin/lightshow/lightshow
 
       - name: Build AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           ARCH=x86_64 appimagetool AppDir \
             lightshow-${{ needs.check-version.outputs.version }}-x86_64.AppImage
