@@ -5,7 +5,6 @@ from PySide6.QtGui import QAction, QKeyEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
-    QLabel,
     QListWidget,
     QListWidgetItem,
     QMenu,
@@ -116,10 +115,6 @@ class DevicesPanel(BasePanel):
 
     def create_qt_ui(self, layout: QVBoxLayout):
         """Create the devices panel UI elements."""
-        title_label = QLabel("Devices")
-        style.mark(title_label, "heading")
-        layout.addWidget(title_label)
-
         self.device_listbox = DeviceListWidget(self._delete_selected_device)
         self.device_listbox.setItemDelegate(FullRectDelegate(self.device_listbox))
         self.refresh_list()
@@ -209,15 +204,8 @@ class DevicesPanel(BasePanel):
         for i in range(self.device_listbox.count()):
             item = self.device_listbox.item(i)
             if item.data(Qt.ItemDataRole.UserRole) == device_id:
-                self.device_listbox.blockSignals(True)
-                try:
-                    item.setText(new_name)
-                finally:
-                    self.device_listbox.blockSignals(False)
-                    if row := self._row(item):
-                        row.set_name(new_name)
-                        row.update()
-                        self.device_listbox.viewport().update()
+                if row := self._row(item):
+                    row.set_name(new_name)
                 break
 
     def _add_device_callback(self):

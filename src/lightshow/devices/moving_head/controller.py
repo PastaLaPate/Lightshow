@@ -141,7 +141,11 @@ class MovingHeadController:
             top_range=(config.min_top_angle, config.max_top_angle),
             invert_base=config.invert_base_angle,
             invert_top=config.invert_top_angle,
-            servo_limits=(0, 180),
+            servo_limits=(
+                (self.device.runtime.min_angle, self.device.runtime.max_angle)
+                if self.device.runtime.max_angle > self.device.runtime.min_angle
+                else (0, 180)
+            ),
         )
 
     def _build_animations(self) -> list[AbstractMHAnimation]:
@@ -222,6 +226,7 @@ class MovingHeadController:
     def set_animation(self, factory: AnimationFactory) -> None:
         """Replace the current animation, keeping the palette and transformer."""
         self.current_anim = factory(self.get_calib())
+        self.device.runtime.current_animation = type(self.current_anim).NAME
         self.beats_since_anim_change = 0
 
     def reverse_animation(self) -> None:

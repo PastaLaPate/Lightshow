@@ -19,7 +19,6 @@ from lightshow.core.config import _Settings, global_config
 from lightshow.core.logger import Logger
 from lightshow.gui.panels.logs import Logs
 from lightshow.gui.test_play import TestPlay
-from lightshow.gui.theme import style
 from lightshow.gui.utils import ui_signals
 
 from .base_panel import BasePanel
@@ -87,12 +86,8 @@ class AudioPanel(BasePanel):
 
     def create_qt_ui(self, layout: QVBoxLayout):
         """Create the audio panel UI elements."""
-        # Title
         topWidget = QWidget()
         self.topLayout = QVBoxLayout(topWidget)
-        title_label = QLabel("Audio")
-        style.mark(title_label, "heading")
-        self.topLayout.addWidget(title_label)
 
         # Control buttons and combo
         controls_layout = QHBoxLayout()
