@@ -2,7 +2,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QSizePolicy
 
-from lightshow.devices.registry import DEVICE_CLASSES
 from lightshow.devices.types import DeviceTypeName
 from lightshow.gui.theme import style
 
@@ -55,5 +54,7 @@ class Badge(QLabel):
         self.updateGeometry()
 
     def for_device_type(self, type_name: DeviceTypeName):
+        from lightshow.devices.registry import DEVICE_CLASSES
+
         self.setText(type_name)
         self.color = QColor(DEVICE_CLASSES[type_name].BADGE_COLOR)

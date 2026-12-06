@@ -1,10 +1,9 @@
 from functools import partial
 
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout
+from PySide6.QtWidgets import QGridLayout, QPushButton, QSizePolicy, QVBoxLayout
 
 from lightshow.devices.types import PacketData, PacketStatus, PacketType
-from lightshow.gui.theme import style
 from lightshow.gui.utils import ui_signals
 
 from .base_panel import BasePanel
@@ -36,9 +35,6 @@ class ManualPacketsSenderPanel(BasePanel):
         ]
 
     def create_qt_ui(self, layout: QVBoxLayout):
-        title_label = QLabel("Manual Packet Sender")
-        style.mark(title_label, "heading")
-
         grid = QGridLayout()
         for i, (label, packet) in enumerate(self.buttons):
             button = Button(label)
@@ -47,5 +43,4 @@ class ManualPacketsSenderPanel(BasePanel):
             )
             grid.addWidget(button, i // 3, i % 3)
 
-        layout.addWidget(title_label)
         layout.addLayout(grid)

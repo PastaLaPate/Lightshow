@@ -131,6 +131,9 @@ QMenu::item { padding: 4px 18px; border-radius: ${radius_small}px; }
 
 /* semantic roles */
 QLabel[role="heading"] { font-size: 14px; font-weight: 600; color: $text; }
+QLabel[role="device-name"], QLineEdit[role="device-name-editor"] {
+    font-size: 18px; font-weight: 600; color: $text;
+}
 QLabel[role="badge"] {
     background: $header_top; color: $text; border-radius: 9px; padding: 1px 8px;
     font-weight: 600;
@@ -165,6 +168,8 @@ QToolButton[role="section-header"] {
 }
 QToolButton[role="section-header"][level="0"] { background: $header_top; }
 QToolButton[role="section-header"]:hover      { background: $header_hover; }
+QToolButton[role="section-header"][runtime="true"] { padding-right: 80px; }
+QToolButton[role="section-header"]:disabled { background: $input_bg; color: $text_disabled; }
 
 /* ---------- inputs ---------- */
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
@@ -204,6 +209,7 @@ QPushButton[role="primary"] { background: $accent; color: $accent_text; border-c
 /* ---------- misc ---------- */
 QLabel { background: transparent; }
 QLabel[role="dim"] { color: $text_dim; }
+QLabel[role="value"] { color: $text; font-weight: 600; }
 QScrollArea { border: none; background: transparent; }
 QToolTip {
     background: $header_top; color: $text;

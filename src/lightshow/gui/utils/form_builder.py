@@ -301,8 +301,15 @@ class ModelForm(SectionedView):
         super().__init__(parent)
         self.registry = FieldFactoryRegistry()
         self.fields: dict[str, FormField] = {}
+        self._runtime_labels: dict[str, QLabel] = {}
 
-    def construct[T: BaseModel](self, model: type[T], instance: T | None) -> None:
+    def construct[T: BaseModel](
+        self,
+        model: type[T],
+        instance: T | None,
+        runtime_schema: type[BaseModel] | None = None,
+        runtime: BaseModel | None = None,
+    ) -> None:
         self._reset()
 
         specs = inspect_model(model, instance)
@@ -317,11 +324,47 @@ class ModelForm(SectionedView):
                 partial(factory.set_value, w),
             )
             self._add_row(spec.extras.category, spec.extras.label, w)
+        if runtime_schema is not None:
+            for spec in inspect_model(runtime_schema, runtime):
+                lbl = QLabel(
+                    RuntimeView._format(spec.value) if runtime is not None else "—"
+                )
+                style.mark(lbl, "value")
+                lbl.setTextInteractionFlags(
+                    Qt.TextInteractionFlag.TextSelectableByMouse
+                )
+                self._runtime_labels[spec.name] = lbl
+                self._add_row(
+                    spec.extras.category, spec.extras.label, lbl, runtime=True
+                )
+            self.set_runtime_connected(runtime is not None)
         self._finish()
 
     def _reset(self) -> None:
         self.fields.clear()
+        self._runtime_labels.clear()
         super()._reset()
+
+    def set_runtime_connected(self, connected: bool) -> None:
+        for key, section in self._sections.items():
+            if key[0] == "__runtime__":
+                # Keep the user's expansion preference while disconnected.
+                with QSignalBlocker(section):
+                    section.header.setChecked(
+                        self._expanded.get(key, True) if connected else False
+                    )
+                section.setEnabled(connected)
+                if section.runtime_badge is not None:
+                    section.runtime_badge.color = (
+                        QColor(85, 100, 130) if connected else QColor(55, 55, 55)
+                    )
+        if not connected:
+            for label in self._runtime_labels.values():
+                label.setText("—")
+
+    def set_runtime_value(self, name: str, value: Any) -> None:
+        if label := self._runtime_labels.get(name):
+            label.setText(RuntimeView._format(value))
 
     def set_connected(self, connected: bool) -> None:
         for f in self.fields.values():
