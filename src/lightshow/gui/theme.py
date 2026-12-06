@@ -10,6 +10,15 @@ from PySide6.QtWidgets import QApplication, QWidget
 from lightshow.core.consts import resource_path
 
 _ARROW_POINTS = {"up": "1,6 5,1 9,6", "down": "1,1 5,6 9,1"}
+_DOCK_ICON_PATHS = {
+    "close": '<path d="M4 4l8 8M12 4l-8 8"/>',
+    "menu": '<path d="M3 5h10M3 8h10M3 11h10"/>',
+    "detach": '<path d="M6 3H3v10h10v-3M8 3h5v5M13 3L7 9"/>',
+    "pin": '<path d="M5 3h6l-1 4 2 2H4l2-2-1-4ZM8 9v4"/>',
+    "minimize": '<path d="M4 11h8"/>',
+    "maximize": '<path d="M3 4h10v9H3z"/>',
+    "restore": '<path d="M5 5V3h8v8h-2M3 5h8v8H3z"/>',
+}
 
 
 def _arrow_svg(direction: str, color: str) -> Path:
@@ -22,6 +31,20 @@ def _arrow_svg(direction: str, color: str) -> Path:
             f'<polygon points="{_ARROW_POINTS[direction]}" fill="{color}"/></svg>'
         )
     return p
+
+
+def _dock_icon_svg(name: str, color: str) -> Path:
+    directory = Path(tempfile.gettempdir()) / "lightshow_theme"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"dock_{name}_{color.lstrip('#')}.svg"
+    if not path.exists():
+        path.write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" '
+            'viewBox="0 0 16 16" fill="none" '
+            f'stroke="{color}" stroke-width="1.5" stroke-linecap="round" '
+            f'stroke-linejoin="round">{_DOCK_ICON_PATHS[name]}</svg>'
+        )
+    return path
 
 
 @dataclass(frozen=True)
@@ -130,7 +153,13 @@ class StyleManager(QObject):
             return
         self._app.setPalette(self._build_palette(theme))
         self._app.setStyleSheet(
-            _QSS.substitute({**vars(theme), **self._arrow_urls(theme)})
+            _QSS.substitute(
+                {
+                    **vars(theme),
+                    **self._arrow_urls(theme),
+                    **self._dock_icon_urls(theme),
+                }
+            )
         )
 
     def tweak(self, **overrides):
@@ -156,6 +185,12 @@ class StyleManager(QObject):
             "arrow_up_hover": _arrow_svg("up", t.text).as_posix(),
             "arrow_down": _arrow_svg("down", t.text_dim).as_posix(),
             "arrow_down_hover": _arrow_svg("down", t.text).as_posix(),
+        }
+
+    def _dock_icon_urls(self, t: Theme) -> dict[str, str]:
+        return {
+            f"dock_icon_{name}": _dock_icon_svg(name, t.text).as_posix()
+            for name in _DOCK_ICON_PATHS
         }
 
     @staticmethod

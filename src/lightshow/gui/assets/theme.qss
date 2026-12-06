@@ -13,6 +13,56 @@ QTabBar::tab {
 QTabBar::tab:selected { background: $panel; color: $text; }
 QTabBar::tab:hover:!selected { background: $header_hover; }
 
+/* Qt Advanced Docking System */
+ads--CDockContainerWidget, ads--CDockAreaWidget { background: $window; }
+ads--CDockAreaTitleBar, ads--CDockAreaTabBar, #tabsContainerWidget {
+    background: $header;
+}
+ads--CDockSplitter::handle { background: $input_border; }
+ads--CDockWidget { background: $window; border-top: 1px solid $input_border; }
+ads--CDockWidgetTab {
+    background: $header;
+    border: none;
+    border-right: 1px solid $input_border;
+    padding: 3px 8px;
+}
+ads--CDockWidgetTab:hover { background: $header_hover; }
+ads--CDockWidgetTab[activeTab="true"] {
+    background: $panel;
+    border-bottom: 2px solid $accent;
+}
+ads--CDockWidgetTab QLabel { color: $text_dim; }
+ads--CDockWidgetTab[activeTab="true"] QLabel { color: $text; }
+ads--CTitleBarButton, #tabCloseButton, #floatingTitleCloseButton,
+#floatingTitleMaximizeButton {
+    background: transparent;
+    border: none;
+    border-radius: ${radius_small}px;
+    padding: 2px;
+    qproperty-iconSize: 16px;
+}
+ads--CTitleBarButton:hover, #tabCloseButton:hover,
+#floatingTitleCloseButton:hover, #floatingTitleMaximizeButton:hover {
+    background: $header_hover;
+}
+ads--CTitleBarButton:pressed, #tabCloseButton:pressed,
+#floatingTitleCloseButton:pressed, #floatingTitleMaximizeButton:pressed {
+    background: $input_border;
+}
+#tabsMenuButton::menu-indicator { image: none; }
+#tabsMenuButton { qproperty-icon: url("$dock_icon_menu"); }
+#dockAreaCloseButton, #tabCloseButton, #floatingTitleCloseButton {
+    qproperty-icon: url("$dock_icon_close");
+}
+#detachGroupButton { qproperty-icon: url("$dock_icon_detach"); }
+#dockAreaAutoHideButton { qproperty-icon: url("$dock_icon_pin"); }
+#dockAreaMinimizeButton { qproperty-icon: url("$dock_icon_minimize"); }
+ads--CFloatingWidgetTitleBar {
+    background: $header;
+    qproperty-maximizeIcon: url("$dock_icon_maximize");
+    qproperty-normalIcon: url("$dock_icon_restore");
+}
+
 
 /* lists / trees / itemview */
 QListView, QTreeView, QTableView {

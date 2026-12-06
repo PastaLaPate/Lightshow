@@ -1,18 +1,17 @@
 import threading
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QApplication,
-    QHBoxLayout,
     QMainWindow,
     QMenuBar,
     QMessageBox,
-    QSplitter,
     QVBoxLayout,
     QWidget,
 )
+from PySide6QtAds import CDockManager, CDockWidget, DockWidgetArea
 
 from lightshow.audio.streams import QueuedAudioStreamHandler
 from lightshow.core.config import SETTINGS_CATEGORIES, _Settings, global_config
@@ -113,76 +112,42 @@ class UIManager(QMainWindow):
             raise TypeError("No running QApplication")
         style.install(app, global_config.settings[_Settings.THEME])
 
-        # Create central widget
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-
-        full_layout = QVBoxLayout(central_widget)
-        full_layout.setContentsMargins(10, 10, 10, 10)
-
         self._create_menu()
 
-        # Main layout
-        main_layout = QHBoxLayout()
+        # Keep ADS from overriding the app theme when the palette changes.
+        CDockManager.setConfigFlag(CDockManager.eConfigFlag.DisableStylesheet, True)
+        self.dock_manager = CDockManager(self)
+        view_menu = self.menuBar().addMenu("View")
+        assert view_menu is not None
 
-        # Left side: Audio panel (65%)
-        left_widget = QWidget()
-        left_layout = QVBoxLayout(left_widget)
-        self.audio_panel.create_qt_ui(left_layout)
+        def make_dock(title, name, panel):
+            widget = QWidget()
+            panel.create_qt_ui(QVBoxLayout(widget))
+            dock = CDockWidget(self.dock_manager, title)
+            dock.setObjectName(name)
+            dock.setWidget(widget)
+            view_menu.addAction(dock.toggleViewAction())
+            return dock
 
-        # Right side: Devices panel (35%)
-        devices_list_w = QWidget()
-        devices_list = QVBoxLayout(devices_list_w)
-        self.devices_panel.create_qt_ui(devices_list)
+        audio = make_dock("Audio", "audio", self.audio_panel)
+        devices = make_dock("Devices", "devices", self.devices_panel)
+        details = make_dock("Device Details", "device_details", self.device_details)
+        packets = make_dock("Manual Packets", "manual_packets", self.manual_packets)
+        stats = make_dock("Statistics", "statistics", self.stats_panel)
 
-        device_details_w = QWidget()
-        device_details = QVBoxLayout(device_details_w)
-        self.device_details.create_qt_ui(device_details)
-
-        manual_packets_w = QWidget()
-        manual_packets = QVBoxLayout(manual_packets_w)
-        self.manual_packets.create_qt_ui(manual_packets)
-
-        right_widget = QSplitter(Qt.Orientation.Vertical)
-        right_widget.addWidget(devices_list_w)
-        right_widget.addWidget(device_details_w)
-        right_widget.addWidget(manual_packets_w)
-        right_widget.setStretchFactor(0, 30)
-        right_widget.setStretchFactor(1, 50)
-        right_widget.setStretchFactor(2, 20)
-        right_widget.setHandleWidth(1)
-        right_widget.setStyleSheet(
-            """
-            QSplitter::handle {
-                background-color: #333;
-            }
-        """
+        audio_area = self.dock_manager.addDockWidget(
+            DockWidgetArea.LeftDockWidgetArea, audio
         )
-
-        # Add splitter
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(left_widget)
-        splitter.addWidget(right_widget)
-        splitter.setStretchFactor(0, 650)
-        splitter.setStretchFactor(1, 350)
-        splitter.setHandleWidth(1)
-        splitter.setStyleSheet(
-            """
-            QSplitter::handle {
-                background-color: #333;
-            }
-        """
+        devices_area = self.dock_manager.addDockWidget(
+            DockWidgetArea.RightDockWidgetArea, devices, audio_area
         )
-
-        main_layout.addWidget(splitter)
-        full_layout.addLayout(main_layout, 1)
-
-        stats_layout = QVBoxLayout()
-        self.stats_panel.create_qt_ui(stats_layout)
-        full_layout.addLayout(stats_layout, 0)
-
-        splitter.setSizes([650, 350])
-        right_widget.setSizes([300, 500, 200])
+        details_area = self.dock_manager.addDockWidget(
+            DockWidgetArea.BottomDockWidgetArea, details, devices_area
+        )
+        self.dock_manager.addDockWidget(
+            DockWidgetArea.BottomDockWidgetArea, packets, details_area
+        )
+        self.dock_manager.addDockWidget(DockWidgetArea.BottomDockWidgetArea, stats)
 
     def _apply_initial_visibility(self) -> None:
         show_spectrum = global_config.settings[_Settings.SHOW_SPECTRUM]
