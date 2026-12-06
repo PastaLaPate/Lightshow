@@ -163,11 +163,6 @@ class DeviceDetailsPanel(BasePanel):
     def create_qt_ui(self, layout: QVBoxLayout):
         """Create the device details panel UI elements."""
         style.mark(self, "panel")
-        # Title
-        title_label = QLabel("Device Details")
-        style.mark(title_label, "heading")
-        title_label.setAlignment(Qt.AlignmentFlag.AlignTop)
-
         # Placeholder
         self.placeholder_label = QLabel("Select a device to see its details.")
         self.placeholder_label.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -199,7 +194,6 @@ class DeviceDetailsPanel(BasePanel):
         self.stacked_layout.addWidget(self.placeholder_label)
         self.stacked_layout.setCurrentIndex(1)
 
-        layout.addWidget(title_label)
         layout.addLayout(self.stacked_layout, 1)
 
     def update_status(self, new_status: DeviceStatus):

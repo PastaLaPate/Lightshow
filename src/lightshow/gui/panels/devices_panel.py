@@ -5,7 +5,6 @@ from PySide6.QtGui import QAction, QKeyEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
-    QLabel,
     QListWidget,
     QListWidgetItem,
     QMenu,
@@ -116,10 +115,6 @@ class DevicesPanel(BasePanel):
 
     def create_qt_ui(self, layout: QVBoxLayout):
         """Create the devices panel UI elements."""
-        title_label = QLabel("Devices")
-        style.mark(title_label, "heading")
-        layout.addWidget(title_label)
-
         self.device_listbox = DeviceListWidget(self._delete_selected_device)
         self.device_listbox.setItemDelegate(FullRectDelegate(self.device_listbox))
         self.refresh_list()
