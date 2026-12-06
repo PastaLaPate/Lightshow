@@ -204,15 +204,8 @@ class DevicesPanel(BasePanel):
         for i in range(self.device_listbox.count()):
             item = self.device_listbox.item(i)
             if item.data(Qt.ItemDataRole.UserRole) == device_id:
-                self.device_listbox.blockSignals(True)
-                try:
-                    item.setText(new_name)
-                finally:
-                    self.device_listbox.blockSignals(False)
-                    if row := self._row(item):
-                        row.set_name(new_name)
-                        row.update()
-                        self.device_listbox.viewport().update()
+                if row := self._row(item):
+                    row.set_name(new_name)
                 break
 
     def _add_device_callback(self):
