@@ -1,5 +1,6 @@
 import threading
 import traceback
+from enum import StrEnum
 from queue import Full, Queue
 
 import numpy as np
@@ -13,6 +14,13 @@ from lightshow.audio.types import (
 )
 from lightshow.core.events import notifications
 from lightshow.core.logger import Logger
+
+
+class PlaybackState(StrEnum):
+    UNINITIALIZED = "uninitialized"
+    PAUSED = "paused"
+    PLAYING = "playing"
+    EOF = "eof"
 
 
 class QueuedAudioCapture(AAudioCapture):

@@ -27,27 +27,27 @@ that contract so detectors and device packets work unchanged.
   handler only implements `setup_device()` and `_create_capture()`.
   Headless contract checks: `scripts/debug_audio_pipeline.py`
   (synthetic checks + `--loopback` end-to-end probe).
-- DONE Decode with `soundfile` (bundles libsndfile >= 1.2: wav/mp3/flac/ogg —
-  mp3 round-trip verified) to mono float32, resampled to 44.1 kHz so
-  every existing detector (they assume 44100 / 1024 / mono) keeps
-  working unchanged.
+- Decode with `soundfile` to mono float32. Reconcile the file sample rate
+  with the processor and detector configuration; resampling is not implemented.
 - DONE Play through the speaker with soundcard's blocking `player` in the
-  capture thread and enqueue the same chunks: the playback clock IS the
-  analysis clock (perfect sync, no loopback device needed).
+  capture thread and enqueue the same chunks. Measure and account for output
+  buffering before relying on playback position as a precise timeline clock.
 - DONE Audible by design: playback goes to the selected output device, so the
   user hears the song while it is analyzed — what is heard is exactly
   what is analyzed.
-- Transport primitives on the capture: play / stop / pause / resume /
-  seek, plus `position` and `duration` — the future timeline clock.
-- DONE UI (audio panel): a "Play file..." button opening a file dialog;
-  loopback and file sources are mutually exclusive; Start/Stop Stream
-  drives whichever source is active.
+- DONE Transport primitives on the file capture and handler: play / stop /
+  pause / resume / seek, plus `position` and `duration`.
+- Integrate the file handler into the audio panel and switch between file
+  and loopback sources. The existing test player uses Qt multimedia separately.
+- Reset detector history on seek and prevent stale in-flight samples from
+  reaching listeners after a seek completes.
 - Verify by extending `scripts/debug_audio_pipeline.py`: fake player
   sink first, plus one short audible test (`--loopback` pattern).
 
 ### 2. Transport UI
 
-- Progress bar + play/pause/seek on the audio panel for file playback.
+- DONE Add a seekable progress slider to the separate test player.
+- DONE Progress bar + play/pause/seek on the audio panel for file playback.
 - Playback position exposed through `audio/events.py` so any widget
   (later: the timeline) can follow it.
 - Seeking is audible: moving through the file relocates the speaker

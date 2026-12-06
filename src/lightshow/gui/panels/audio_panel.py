@@ -55,6 +55,7 @@ class AudioPanel(BasePanel):
         self.kick_visualizer = None
         self.spectrumWidget = QWidget()
         self.logs = Logs()
+        self.test_player: TestPlay | None = None
 
         audio_events.streaming_status_changed.connect(self._on_stream_status_changed)
         ui_signals.settings.changed.connect(self._on_settings_changed)
@@ -115,7 +116,9 @@ class AudioPanel(BasePanel):
         self.device_combo.currentTextChanged.connect(self._device_selection_callback)
         controls_layout.addWidget(self.device_combo)
 
-        controls_layout.addWidget(TestPlay())
+        self.test_player = TestPlay()
+        self.test_player.playing_changed.connect(self._on_test_playing_changed)
+        controls_layout.addWidget(self.test_player)
 
         self.topLayout.addLayout(controls_layout)
 
@@ -166,6 +169,10 @@ class AudioPanel(BasePanel):
         if self.stream_button and self.device_combo:
             self.stream_button.setText("Stop Stream" if status else "Start Stream")
             self.device_combo.setEnabled(not status)
+
+    def _on_test_playing_changed(self, playing: bool) -> None:
+        if self.stream_button:
+            self.stream_button.setEnabled(not playing)
 
     def _device_selection_callback(self):
         """Handle audio device selection."""

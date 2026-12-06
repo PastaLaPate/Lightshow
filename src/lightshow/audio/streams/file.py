@@ -75,9 +75,36 @@ class FileAudioStreamHandler(QueuedAudioStreamHandler):
             sample_rate=self.sample_rate,
         )
 
-    # ------------------------------------------------------------------
-    # Convenience
-    # ------------------------------------------------------------------
+    def _file_capture(self) -> FileAudioCapture:
+        capture = self.audio_capture
+        if capture is None:
+            raise RuntimeError("File stream has not been initialized")
+        if not isinstance(capture, FileAudioCapture):
+            raise TypeError("File stream has an incompatible capture")
+        return capture
+
+    def play(self) -> None:
+        self._file_capture().play()
+
+    def pause(self) -> None:
+        self._file_capture().pause()
+
+    def resume(self) -> None:
+        self._file_capture().resume()
+
+    def stop(self) -> None:
+        self._file_capture().stop()
+
+    def seek(self, seconds: float) -> None:
+        self._file_capture().seek(seconds)
+
+    @property
+    def position(self) -> float:
+        return self._file_capture().position
+
+    @property
+    def duration(self) -> float:
+        return self._file_capture().duration
 
     @staticmethod
     def list_speakers() -> list[str]:

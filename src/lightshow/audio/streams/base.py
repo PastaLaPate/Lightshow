@@ -79,6 +79,7 @@ class QueuedAudioStreamHandler(AAudioStreamHandler):
 
         except Exception as e:  # noqa
             self.logger.error(f"reinit_stream failed: {e}")
+            audio_events.streaming_status_changed.emit(False)
             notifications.error.emit(
                 "Audio Error",
                 f"Audio stream init failed: \n {traceback.format_exc()}",
