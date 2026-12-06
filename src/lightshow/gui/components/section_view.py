@@ -1,7 +1,7 @@
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
-    QFormLayout,
     QFrame,
+    QLabel,
     QScrollArea,
     QSizePolicy,
     QVBoxLayout,
@@ -33,7 +33,7 @@ class SectionedView(QWidget):
         self._scroll.viewport().setAutoFillBackground(False)
 
         self._outer = QVBoxLayout(self)
-        self._outer.setContentsMargins(8, 8, 8, 8)
+        self._outer.setContentsMargins(2, 2, 2, 2)
         self._outer.addWidget(self._scroll)
 
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -59,47 +59,42 @@ class SectionedView(QWidget):
         self._scroll.setWidget(self._content)
         self._content.setAutoFillBackground(False)
 
-    def _section(self, path: tuple[str, ...]) -> CollapsibleSection:
-        if path in self._sections:
-            return self._sections[path]
+    def _section(
+        self, path: tuple[str, ...], runtime: bool = False
+    ) -> CollapsibleSection:
+        key = (("__runtime__",) + path) if runtime else path
+        if key in self._sections:
+            return self._sections[key]
 
         parent_layout = (
-            self._section(path[:-1]).children_layout
+            self._section(path[:-1], runtime).children_layout
             if len(path) > 1
             else self._root_layout
         )  # Recursively find parent
         if parent_layout is None:
             raise RuntimeError("Wasnt initialized.")
         sec = CollapsibleSection(
-            path[-1], level=len(path) - 1, expanded=self._expanded.get(path, True)
+            path[-1],
+            level=len(path) - 1,
+            expanded=self._expanded.get(key, True),
+            runtime=runtime,
         )
-        sec.toggled.connect(lambda e, p=path: self._expanded.__setitem__(p, e))
+        sec.toggled.connect(lambda e, p=key: self._expanded.__setitem__(p, e))
         parent_layout.addWidget(sec)
-        self._sections[path] = sec
+        self._sections[key] = sec
         return sec
 
-    def _add_row(self, category: str, label: str, widget: QWidget) -> None:
+    def _add_row(
+        self, category: str, label: str, widget: QWidget, runtime: bool = False
+    ) -> None:
         path = tuple(p.strip() for p in category.split("/"))
-        self._section(path).form.addRow(label, widget)
+        if runtime:
+            label_widget = QLabel(label)
+            style.mark(label_widget, "dim")
+            self._section(path, runtime).form.addRow(label_widget, widget)
+        else:
+            self._section(path).form.addRow(label, widget)
 
     def _finish(self) -> None:
         if self._root_layout is not None:
             self._root_layout.addStretch(1)
-        self._align_labels()
-
-    def _align_labels(self) -> None:
-        groups = []
-        for sec in self._sections.values():
-            labels = []
-            for r in range(sec.form.rowCount()):
-                item = sec.form.itemAt(r, QFormLayout.ItemRole.LabelRole)
-                if item and (w := item.widget()) is not None:  # Spicy syntax
-                    labels.append(w)
-            if labels:
-                groups.append((sec._level, labels))
-        if not groups:
-            return
-        target = max(ind + max(l.sizeHint().width() for l in ls) for ind, ls in groups)
-        for ind, ls in groups:
-            for l in ls:
-                l.setMinimumWidth(target - ind)

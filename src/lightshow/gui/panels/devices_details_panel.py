@@ -23,7 +23,7 @@ from lightshow.gui.components.editable_label import EditableLabel
 from lightshow.gui.components.status_circle import StatusCircle
 from lightshow.gui.theme import style
 from lightshow.gui.utils import ui_signals
-from lightshow.gui.utils.form_builder import ModelForm, RuntimeView
+from lightshow.gui.utils.form_builder import ModelForm
 
 from .base_panel import BasePanel
 
@@ -43,13 +43,24 @@ class DeviceHeader(QWidget):
         self.status_circle.setFixedHeight(16)
 
         self.device_name = EditableLabel("")
-        style.mark(self.device_name, "heading")
+        style.mark(self.device_name.label, "device-name")
+        style.mark(self.device_name.line_edit, "device-name-editor")
+        self.device_name.setToolTip("Double-click to edit the device name")
+        self.device_name.label.setCursor(Qt.CursorShape.PointingHandCursor)
         self.device_name.text_changed.connect(self.device_renamed)
+
+        name_layout = QVBoxLayout()
+        name_layout.setContentsMargins(0, 0, 0, 0)
+        name_layout.setSpacing(0)
+        name_layout.addWidget(self.device_name)
+        name_hint = QLabel("Double-click to edit")
+        style.mark(name_hint, "dim")
+        name_layout.addWidget(name_hint)
 
         self.device_type = Badge("Moving Head", QColor(100, 100, 100))
 
         layout.addWidget(self.status_circle)
-        layout.addWidget(self.device_name)
+        layout.addLayout(name_layout)
         layout.addStretch()
         layout.addWidget(self.device_type)
         self.setLayout(layout)
@@ -108,60 +119,24 @@ class DeviceProps(
         self.form.set_connected(connected)
 
     def render_device(self, entry: DeviceEntry):
-        self.form.construct(DEVICE_CLASSES[entry.type_name].CONFIG_SCHEMA, entry.config)
-
-
-class DeviceRuntimeProps(QWidget):
-    _change_field = Signal(str, object)
-
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent)
-
-        self._current_device: str | None = None
-        self._unsubscribers: list[Callable[[], None]] = []
-
-        self.view = RuntimeView()
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.view)
-        self.setVisible(False)
-
-        self._change_field.connect(self.view.set_value)
-        unsubs = self._unsubscribers
-        self.destroyed.connect(lambda *_: [u() for u in unsubs])
-
-    def clear(self):
-        [
-            unsubscribe() for unsubscribe in self._unsubscribers
-        ]  # List comprehension not because we should but because we can
-        self._unsubscribers.clear()
-        self.view.clear()
-        self._current_device = None
-        self.setVisible(False)
-
-    def track_device(self, device_id: str):
-        if device_id == self._current_device:
-            return
-        self.clear()
-        entry = global_config.device_store.get(device_id)
-        if entry.status != DeviceStatus.CONNECTED or entry._device is None:
-            return
-        device = entry.device
-        if device.RUNTIME_SCHEMA is None or device.runtime is None:
-            return
-
-        self._current_device = device_id
-        self.view.build(device.RUNTIME_SCHEMA, device.runtime)
-        self.setVisible(True)
-        self._unsubscribers.append(
-            device.runtime.subscribe(
-                lambda field, _old, new: self._change_field.emit(field, new)
-            )
+        device_class = DEVICE_CLASSES[entry.type_name]
+        runtime = (
+            entry.device.runtime
+            if entry.status == DeviceStatus.CONNECTED and entry._device is not None
+            else None
+        )
+        self.form.construct(
+            device_class.CONFIG_SCHEMA,
+            entry.config,
+            device_class.RUNTIME_SCHEMA,
+            runtime,
         )
 
 
 class DeviceDetailsPanel(BasePanel):
     """Panel for displaying and managing device configuration details."""
+
+    _runtime_changed = Signal(str, str, object)
 
     def __init__(self, device_types: list[type[Device]]):
         super().__init__()
@@ -170,6 +145,9 @@ class DeviceDetailsPanel(BasePanel):
         self.stacked_layout: QStackedLayout | None = None
         self.current_device: str | None = None
         self.current_status: DeviceStatus = DeviceStatus.DISCONNECTED
+        self._runtime_unsubscribers: list[Callable[[], None]] = []
+        unsubs = self._runtime_unsubscribers
+        self.destroyed.connect(lambda *_: [unsubscribe() for unsubscribe in unsubs])
 
         self._connect_button_messages_dict: dict[DeviceStatus, str] = {
             DeviceStatus.DISCONNECTED: "Connect to device",
@@ -205,14 +183,13 @@ class DeviceDetailsPanel(BasePanel):
         self.device_props = DeviceProps()
         self.device_props.field_changed.connect(self._on_field_changed)
 
-        self.device_runtime = DeviceRuntimeProps()
+        self._runtime_changed.connect(self._set_runtime_value)
 
         self.connect_btn = QPushButton()
         self.connect_btn.clicked.connect(self.connect_device)
 
         props_layout.addWidget(self.device_header)
         props_layout.addWidget(self.device_props)
-        props_layout.addWidget(self.device_runtime)
         props_layout.addWidget(self.connect_btn)
 
         props_widget.setLayout(props_layout)
@@ -257,10 +234,36 @@ class DeviceDetailsPanel(BasePanel):
         if device_id == self.current_device:
             self.device_header.set_status(new_status)
             self.update_status(new_status)
-            if new_status == DeviceStatus.CONNECTED:
-                self.device_runtime.track_device(device_id)
-            else:
-                self.device_runtime.clear()
+            self._track_runtime(device_id)
+
+    def _track_runtime(self, device_id: str | None):
+        for unsubscribe in self._runtime_unsubscribers:
+            unsubscribe()
+        self._runtime_unsubscribers.clear()
+        self.device_props.form.set_runtime_connected(False)
+        if device_id is None:
+            return
+        entry = global_config.device_store.get(device_id)
+        if entry.status != DeviceStatus.CONNECTED or entry._device is None:
+            return
+        runtime = entry.device.runtime
+        for name in self.device_props.form._runtime_labels:
+            self.device_props.form.set_runtime_value(name, getattr(runtime, name))
+        self.device_props.form.set_runtime_connected(True)
+        self._runtime_unsubscribers.append(
+            runtime.subscribe(
+                lambda field, _old, new: self._runtime_changed.emit(
+                    device_id, field, new
+                )
+            )
+        )
+
+    def _set_runtime_value(self, device_id: str, field: str, value: Any):
+        if (
+            device_id == self.current_device
+            and self.current_status == DeviceStatus.CONNECTED
+        ):
+            self.device_props.form.set_runtime_value(field, value)
 
     def _on_field_changed(self, name: str, value: Any):
         if self.current_device is not None:
@@ -278,9 +281,7 @@ class DeviceDetailsPanel(BasePanel):
             self.device_props.render_device(entry)
             self.update_status(entry.status)
 
-            if entry.status == DeviceStatus.CONNECTED:
-                self.device_runtime.track_device(device_id)
-            else:
-                self.device_runtime.clear()
+            self._track_runtime(device_id)
         else:
+            self._track_runtime(None)
             self.stacked_layout.setCurrentIndex(1)
