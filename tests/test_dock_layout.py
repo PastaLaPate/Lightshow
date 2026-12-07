@@ -53,6 +53,13 @@ class DockLayoutTests(unittest.TestCase):
         self.assertTrue(dock.isClosed())
         dock.toggleViewAction().trigger()
         self.assertFalse(dock.isClosed())
+        dock.toggleView(False)
+        window.mode_bar.findChild(QToolButton, "showModeButton").click()
+        self.assertIs(window.workspaces.currentWidget(), window.show_workspace)
+        self.assertFalse(window.dock_manager.isVisible())
+        window.mode_bar.findChild(QToolButton, "liveModeButton").click()
+        self.assertIs(window.workspaces.currentWidget(), window.dock_manager)
+        self.assertTrue(dock.isClosed())
         window.close()
 
     def test_dock_icons_follow_theme_changes(self):

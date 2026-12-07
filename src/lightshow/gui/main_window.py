@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenuBar,
     QMessageBox,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -20,6 +21,7 @@ from lightshow.core.logger import Logger
 from lightshow.devices.device import Device
 from lightshow.devices.registry import DEVICE_TYPES
 from lightshow.document.history import global_history
+from lightshow.gui.components.window_bars import ActivityBar, ModeBar
 from lightshow.gui.controllers.audio_controller import AudioController
 from lightshow.gui.controllers.device_controller import DeviceController
 from lightshow.gui.dialogs.about_dialog import AboutDialog
@@ -113,6 +115,11 @@ class UIManager(QMainWindow):
         style.install(app, global_config.settings[_Settings.THEME])
 
         self._create_menu()
+        TaskRunner.init_singleton()
+        self.mode_bar = ModeBar(self)
+        self.addToolBar(self.mode_bar)
+        self.activity_bar = ActivityBar(TaskRunner.get(), self)
+        self.setStatusBar(self.activity_bar)
 
         # Keep ADS from overriding the app theme when the palette changes.
         CDockManager.setConfigFlag(CDockManager.eConfigFlag.DisableStylesheet, True)
@@ -148,6 +155,37 @@ class UIManager(QMainWindow):
             DockWidgetArea.BottomDockWidgetArea, packets, details_area
         )
         self.dock_manager.addDockWidget(DockWidgetArea.BottomDockWidgetArea, stats)
+
+        # Keep the live docks intact while the Show workspace is selected.
+        live_workspace = self.takeCentralWidget()
+        assert live_workspace is self.dock_manager
+        self.workspaces = QStackedWidget(self)
+        self.workspaces.addWidget(live_workspace)
+        self.show_workspace = QWidget(self.workspaces)
+        self.show_workspace.setObjectName("showWorkspace")
+        self.workspaces.addWidget(self.show_workspace)
+        self.setCentralWidget(self.workspaces)
+
+        hidden_floating = []
+
+        def switch_workspace(button):
+            is_live = button.text() == "Live"
+            if self.workspaces.currentIndex() == (0 if is_live else 1):
+                return
+            if not is_live:
+                hidden_floating.clear()
+                for floating in self.dock_manager.floatingWidgets():
+                    if floating.isVisible():
+                        hidden_floating.append(floating)
+                        floating.hide()
+            self.workspaces.setCurrentIndex(0 if is_live else 1)
+            view_menu.setEnabled(is_live)
+            if is_live:
+                for floating in hidden_floating:
+                    floating.show()
+                hidden_floating.clear()
+
+        self.mode_bar.modes.buttonClicked.connect(switch_workspace)
 
     def _apply_initial_visibility(self) -> None:
         show_spectrum = global_config.settings[_Settings.SHOW_SPECTRUM]

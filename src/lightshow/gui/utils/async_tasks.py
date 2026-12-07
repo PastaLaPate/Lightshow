@@ -49,6 +49,8 @@ class TaskContext:
 
 class _Bridge(QObject):
     call = Signal(object)
+    jobs_changed = Signal(int)
+    job_progress = Signal(str, object)
 
     def __init__(self):
         super().__init__()
@@ -91,6 +93,19 @@ class TaskRunner:
         self._bridge = _Bridge()
         self._pool = pool or QThreadPool.globalInstance()
         self._active: dict[str, CancelToken] = {}
+        self._job_count = 0
+
+    @property
+    def job_count(self) -> int:
+        return self._job_count
+
+    @property
+    def jobs_changed(self):
+        return self._bridge.jobs_changed
+
+    @property
+    def job_progress(self):
+        return self._bridge.job_progress
 
     @staticmethod
     def init_singleton(pool: QThreadPool | None = None):
@@ -122,10 +137,14 @@ class TaskRunner:
         if data.key is not None:
             self._active[data.key] = token
         post = self._bridge.call.emit
+        self._job_count += 1
+        self.jobs_changed.emit(self._job_count)
 
         def finish(result: Any, error: Exception | None, cancelled: bool):
             if data.key is not None:
                 self._active.pop(data.key, None)
+            self._job_count -= 1
+            self.jobs_changed.emit(self._job_count)
             try:
                 if error is not None:
                     if data.on_error:
@@ -139,6 +158,7 @@ class TaskRunner:
                     data.on_finished()
 
         def post_progress(msg: str, frac: float | None):
+            post(lambda: self.job_progress.emit(msg, frac))
             if data.on_progress:
                 post(partial(data.on_progress, msg, frac))
 
