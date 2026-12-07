@@ -69,7 +69,9 @@ class ActivityBar(QStatusBar):
         self.clock.setText(QTime.currentTime().toString("HH:mm:ss"))
 
     def _jobs_changed(self, count: int) -> None:
-        self.jobs.setText(f"{count} job{'s' if count != 1 else ''} running" if count else "")
+        self.jobs.setText(
+            f"{count} job{'s' if count != 1 else ''} running" if count else ""
+        )
         self.progress.setVisible(count > 0)
         self.progress.setRange(0, 0)
 
