@@ -20,6 +20,7 @@ class WindowBarsTests(unittest.TestCase):
         bar = ModeBar()
         live = bar.findChild(QToolButton, "liveModeButton")
         show = bar.findChild(QToolButton, "showModeButton")
+        assert live is not None and show is not None
         self.assertTrue(live.isChecked())
         self.assertTrue(show.isEnabled())
         show.click()

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QToolButton
 
 from lightshow.gui.main_window import UIManager
 from lightshow.gui.theme import LIGHT, UE_DARK, style
+from lightshow.gui.utils.ui_signals import ui_signals
 
 
 class Panel:
@@ -18,6 +19,8 @@ class Panel:
 
 class Window(QMainWindow):
     _create_menu = UIManager._create_menu
+    _make_dock = UIManager._make_dock
+    _switch_workspace = UIManager._switch_workspace
     _show_settings_dialog = lambda self: None
     _show_about_dialog = lambda self: None
 
@@ -54,12 +57,16 @@ class DockLayoutTests(unittest.TestCase):
         dock.toggleViewAction().trigger()
         self.assertFalse(dock.isClosed())
         dock.toggleView(False)
-        window.mode_bar.findChild(QToolButton, "showModeButton").click()
-        self.assertIs(window.workspaces.currentWidget(), window.show_workspace)
-        self.assertFalse(window.dock_manager.isVisible())
-        window.mode_bar.findChild(QToolButton, "liveModeButton").click()
-        self.assertIs(window.workspaces.currentWidget(), window.dock_manager)
-        self.assertTrue(dock.isClosed())
+        ui_signals.selection.workspace.connect(window._switch_workspace)
+        try:
+            window.mode_bar.findChild(QToolButton, "showModeButton").click()
+            self.assertIs(window.workspaces.currentWidget(), window.show_workspace)
+            self.assertFalse(window.dock_manager.isVisible())
+            window.mode_bar.findChild(QToolButton, "liveModeButton").click()
+            self.assertIs(window.workspaces.currentWidget(), window.dock_manager)
+            self.assertTrue(dock.isClosed())
+        finally:
+            ui_signals.selection.workspace.disconnect(window._switch_workspace)
         window.close()
 
     def test_dock_icons_follow_theme_changes(self):

@@ -27,6 +27,7 @@ from lightshow.gui.controllers.device_controller import DeviceController
 from lightshow.gui.dialogs.about_dialog import AboutDialog
 from lightshow.gui.dialogs.settings_dialog import SettingsDialog
 from lightshow.gui.panels import AudioPanel, DeviceDetailsPanel, DevicesPanel
+from lightshow.gui.panels.base_panel import BasePanel
 from lightshow.gui.panels.manual_packets import ManualPacketsSenderPanel
 from lightshow.gui.panels.stats import StatsPanel
 from lightshow.gui.shortcuts import ShortcutMap, Shortcuts
@@ -128,20 +129,15 @@ class UIManager(QMainWindow):
         CDockManager.setConfigFlag(CDockManager.eConfigFlag.DisableStylesheet, True)
         self.dock_manager = CDockManager(self)
 
-        def make_dock(title, name, panel):
-            widget = QWidget()
-            panel.create_qt_ui(QVBoxLayout(widget))
-            dock = CDockWidget(self.dock_manager, title)
-            dock.setObjectName(name)
-            dock.setWidget(widget)
-            self.view_menu.addAction(dock.toggleViewAction())
-            return dock
-
-        audio = make_dock("Audio", "audio", self.audio_panel)
-        devices = make_dock("Devices", "devices", self.devices_panel)
-        details = make_dock("Device Details", "device_details", self.device_details)
-        packets = make_dock("Manual Packets", "manual_packets", self.manual_packets)
-        stats = make_dock("Statistics", "statistics", self.stats_panel)
+        audio = self._make_dock("Audio", "audio", self.audio_panel)
+        devices = self._make_dock("Devices", "devices", self.devices_panel)
+        details = self._make_dock(
+            "Device Details", "device_details", self.device_details
+        )
+        packets = self._make_dock(
+            "Manual Packets", "manual_packets", self.manual_packets
+        )
+        stats = self._make_dock("Statistics", "statistics", self.stats_panel)
 
         audio_area = self.dock_manager.addDockWidget(
             DockWidgetArea.LeftDockWidgetArea, audio
@@ -176,6 +172,16 @@ class UIManager(QMainWindow):
         self.setCentralWidget(self.workspaces)
 
         self._hidden_floating = []
+
+    def _make_dock(self, title: str, name: str, panel: BasePanel) -> CDockWidget:
+        widget = QWidget()
+        panel.create_qt_ui(QVBoxLayout(widget))
+        dock = CDockWidget(self.dock_manager, title)
+        dock.setObjectName(name)
+        dock.setWidget(widget)
+        assert self.view_menu is not None
+        self.view_menu.addAction(dock.toggleViewAction())
+        return dock
 
     def _create_menu(self):
         menu_bar = self.menuBar()

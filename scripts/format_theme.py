@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Format templated QSS files (string.Template placeholders) with Prettier.
 
 Prettier's CSS parser rejects `${name}` placeholders, so they are swapped for
@@ -57,6 +56,7 @@ def format_text(text: str, path: Path, blank_lines: bool = True) -> str:
     result = subprocess.run(
         [*prettier_cmd(), "--stdin-filepath", str(path.with_suffix(".css"))],
         input=mask(text),
+        check=False,
         capture_output=True,
         text=True,
     )
