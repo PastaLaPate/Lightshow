@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -120,7 +121,8 @@ class SettingsDialog(QDialog):
             if item.icon:
                 from PySide6.QtGui import QIcon
 
-                list_entry.setIcon(QIcon(item.icon))
+                icon_path = Path(__file__).resolve().parents[1] / "assets" / "icons" / item.icon
+                list_entry.setIcon(QIcon(str(icon_path)))
             self.settings_list.addItem(list_entry)
             self.settings_stack.addWidget(self._build_page(item))
 

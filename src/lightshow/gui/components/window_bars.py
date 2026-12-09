@@ -1,3 +1,5 @@
+from functools import partial
+
 from PySide6.QtCore import Qt, QTime, QTimer
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -10,31 +12,42 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from lightshow.gui.types import WorkspaceTypes
+from lightshow.gui.utils import ui_signals
 from lightshow.gui.utils.async_tasks import TaskRunner
 
 
 class ModeBar(QToolBar):
-    def __init__(self, parent=None):
+    def __init__(self, default: WorkspaceTypes = WorkspaceTypes.LIVE, parent=None):
         super().__init__("Mode", parent)
         self.setObjectName("modeBar")
         self.setMovable(False)
         self.setFloatable(False)
 
+        self.current_mode: WorkspaceTypes = default
+
         spacer = QWidget(self)
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self.addWidget(spacer)
+        self._spacer_action = self.addWidget(spacer)
 
         self.modes = QButtonGroup(self)
         self.modes.setExclusive(True)
-        for name in ("Live", "Show"):
+
+        for name in WorkspaceTypes:
             button = QToolButton(self)
-            button.setText(name)
+            button.setText(name.value)
             button.setObjectName(f"{name.lower()}ModeButton")
             button.setCheckable(True)
+            button.clicked.connect(partial(self._button_clicked, name))
+
             self.modes.addButton(button)
             self.addWidget(button)
-            if name == "Live":
+
+            if name == self.current_mode:
                 button.setChecked(True)
+
+    def _button_clicked(self, workspace_type: WorkspaceTypes, checked=False):
+        ui_signals.selection.workspace.emit(workspace_type)
 
 
 class ActivityBar(QStatusBar):

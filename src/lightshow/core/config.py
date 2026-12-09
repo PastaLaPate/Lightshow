@@ -283,7 +283,7 @@ SETTINGS_CATEGORIES: list[SettingListItem] = [
         id="ui",
         name="User Interface",
         description="Settings related to the user interface",
-        icon="icons/ui.svg",
+        icon="monitor.svg",
         tabs=[
             SettingTab(
                 id="ui.general",
@@ -306,7 +306,7 @@ SETTINGS_CATEGORIES: list[SettingListItem] = [
         id="audio",
         name="Audio",
         description="Audio capture and processing settings",
-        icon="icons/audio.svg",
+        icon="audio-lines.svg",
         tabs=[
             SettingTab(
                 id="audio.general",
@@ -332,7 +332,7 @@ SETTINGS_CATEGORIES: list[SettingListItem] = [
         id="performance",
         name="Performance",
         description="Performance and rendering settings",
-        icon="icons/performance.svg",
+        icon="gauge.svg",
         tabs=[
             SettingTab(
                 id="performance.general",

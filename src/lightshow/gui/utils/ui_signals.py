@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, Signal
 
 from lightshow.audio.types import AudioDevice
 from lightshow.devices.types import DeviceTypeName, PacketData
+from lightshow.gui.types import WorkspaceTypes
 
 
 class DeviceRequests(QObject):
@@ -23,7 +24,8 @@ class AudioRequests(QObject):
 
 
 class SelectionSignals(QObject):
-    device = Signal(object)
+    device = Signal(AudioDevice)
+    workspace = Signal(WorkspaceTypes)
 
 
 class SettingsSignals(QObject):

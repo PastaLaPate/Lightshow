@@ -82,7 +82,7 @@ ads--CTitleBarButton,
   border: none;
   border-radius: ${radius_small}px;
   padding: 2px;
-  qproperty-iconsize: 16px;
+  qproperty-iconSize: 16px;
 }
 
 ads--CTitleBarButton:hover,
@@ -264,14 +264,30 @@ QFrame[frameShape="5"] {
 
 /* menus */
 QMenuBar {
-  background: $window;
+  background: $header_top;
+  color: $text;
+  border-bottom: 1px solid $input_border;
+  padding: 3px 6px;
+}
+
+QMenuBar::item {
+  background: transparent;
+  padding: 7px 12px;
+  border-radius: ${radius_small}px;
+}
+
+QMenuBar::item:selected {
+  background: $header_hover;
   color: $text;
 }
 
-QMenuBar::item:selected,
-QMenu::item:selected {
+QMenuBar::item:pressed {
   background: $accent;
   color: $accent_text;
+}
+
+QMenuBar::item:disabled {
+  color: $text_disabled;
 }
 
 QMenu {
@@ -282,17 +298,31 @@ QMenu {
 }
 
 QMenu::item {
-  padding: 4px 18px;
+  padding: 6px 24px;
   border-radius: ${radius_small}px;
+}
+
+QMenu::item:selected {
+  background: $accent;
+  color: $accent_text;
+}
+
+QMenu::item:disabled {
+  color: $text_disabled;
+}
+
+QMenu::separator {
+  height: 1px;
+  background: $input_border;
+  margin: 4px 8px;
 }
 
 /* main window bars */
 QToolBar#modeBar {
   background: $header_top;
   border: none;
-  border-bottom: 1px solid $input_border;
   spacing: 4px;
-  padding: 4px 8px;
+  padding: 0 4px;
 }
 
 QToolBar#modeBar QToolButton {
@@ -300,7 +330,7 @@ QToolBar#modeBar QToolButton {
   color: $text_dim;
   border: none;
   border-radius: ${radius_small}px;
-  padding: 6px 18px;
+  padding: 3px 16px;
   font-weight: 600;
 }
 

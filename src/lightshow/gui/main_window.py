@@ -1,12 +1,12 @@
 import threading
 from typing import Any
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
-    QMenuBar,
+    QMenu,
     QMessageBox,
     QStackedWidget,
     QVBoxLayout,
@@ -21,7 +21,7 @@ from lightshow.core.logger import Logger
 from lightshow.devices.device import Device
 from lightshow.devices.registry import DEVICE_TYPES
 from lightshow.document.history import global_history
-from lightshow.gui.components.window_bars import ActivityBar, ModeBar
+from lightshow.gui.components.window_bars import ActivityBar, ModeBar, WorkspaceTypes
 from lightshow.gui.controllers.audio_controller import AudioController
 from lightshow.gui.controllers.device_controller import DeviceController
 from lightshow.gui.dialogs.about_dialog import AboutDialog
@@ -79,7 +79,10 @@ class UIManager(QMainWindow):
             SETTINGS_CATEGORIES, saved_values=global_config.settings.as_dict()
         )
 
+        self.view_menu: QMenu | None = None
+
         ui_signals.settings.changed.connect(self._apply_settings)
+        ui_signals.selection.workspace.connect(self._switch_workspace)
         notifications.error.connect(self._show_error_dialog)
         notifications.info.connect(self._show_info_dialog)
 
@@ -116,16 +119,14 @@ class UIManager(QMainWindow):
 
         self._create_menu()
         TaskRunner.init_singleton()
-        self.mode_bar = ModeBar(self)
-        self.addToolBar(self.mode_bar)
+        self.mode_bar = ModeBar(WorkspaceTypes.LIVE, self)
+        self.menuBar().setCornerWidget(self.mode_bar, Qt.Corner.TopRightCorner)
         self.activity_bar = ActivityBar(TaskRunner.get(), self)
         self.setStatusBar(self.activity_bar)
 
         # Keep ADS from overriding the app theme when the palette changes.
         CDockManager.setConfigFlag(CDockManager.eConfigFlag.DisableStylesheet, True)
         self.dock_manager = CDockManager(self)
-        view_menu = self.menuBar().addMenu("View")
-        assert view_menu is not None
 
         def make_dock(title, name, panel):
             widget = QWidget()
@@ -133,7 +134,7 @@ class UIManager(QMainWindow):
             dock = CDockWidget(self.dock_manager, title)
             dock.setObjectName(name)
             dock.setWidget(widget)
-            view_menu.addAction(dock.toggleViewAction())
+            self.view_menu.addAction(dock.toggleViewAction())
             return dock
 
         audio = make_dock("Audio", "audio", self.audio_panel)
@@ -152,9 +153,17 @@ class UIManager(QMainWindow):
             DockWidgetArea.BottomDockWidgetArea, details, devices_area
         )
         self.dock_manager.addDockWidget(
-            DockWidgetArea.BottomDockWidgetArea, packets, details_area
+            DockWidgetArea.CenterDockWidgetArea, packets, details_area
         )
         self.dock_manager.addDockWidget(DockWidgetArea.BottomDockWidgetArea, stats)
+        details_area.setCurrentDockWidget(details)
+
+        def size_initial_docks():
+            self.dock_manager.setSplitterSizes(audio_area, [730, 270])
+            self.dock_manager.setSplitterSizes(devices_area, [380, 620])
+            self.dock_manager.setSplitterSizes(stats.dockAreaWidget(), [900, 100])
+
+        QTimer.singleShot(0, size_initial_docks)  # Apply after construction
 
         # Keep the live docks intact while the Show workspace is selected.
         live_workspace = self.takeCentralWidget()
@@ -166,45 +175,10 @@ class UIManager(QMainWindow):
         self.workspaces.addWidget(self.show_workspace)
         self.setCentralWidget(self.workspaces)
 
-        hidden_floating = []
-
-        def switch_workspace(button):
-            is_live = button.text() == "Live"
-            if self.workspaces.currentIndex() == (0 if is_live else 1):
-                return
-            if not is_live:
-                hidden_floating.clear()
-                for floating in self.dock_manager.floatingWidgets():
-                    if floating.isVisible():
-                        hidden_floating.append(floating)
-                        floating.hide()
-            self.workspaces.setCurrentIndex(0 if is_live else 1)
-            view_menu.setEnabled(is_live)
-            if is_live:
-                for floating in hidden_floating:
-                    floating.show()
-                hidden_floating.clear()
-
-        self.mode_bar.modes.buttonClicked.connect(switch_workspace)
-
-    def _apply_initial_visibility(self) -> None:
-        show_spectrum = global_config.settings[_Settings.SHOW_SPECTRUM]
-        show_beat = global_config.settings[_Settings.SHOW_BEAT_DETECTION]
-
-        if not show_spectrum:
-            QTimer.singleShot(0, lambda: self.audio_panel.spectrumWidget.hide())
-
-        kv = self.audio_panel.kick_visualizer
-        if isinstance(kv, QWidget) and not show_beat:
-            QTimer.singleShot(0, kv.hide)
+        self._hidden_floating = []
 
     def _create_menu(self):
-        if self.menuBar() is None:
-            self.setMenuBar(QMenuBar())
-
         menu_bar = self.menuBar()
-        if menu_bar is None:
-            return
 
         edit_menu = menu_bar.addMenu("Edit")
         assert edit_menu is not None
@@ -218,6 +192,42 @@ class UIManager(QMainWindow):
         about_action.triggered.connect(self._show_about_dialog)
 
         help_menu.addAction(about_action)
+
+        self.view_menu = self.menuBar().addMenu("View")
+
+    def _apply_initial_visibility(self) -> None:
+        show_spectrum = global_config.settings[_Settings.SHOW_SPECTRUM]
+        show_beat = global_config.settings[_Settings.SHOW_BEAT_DETECTION]
+
+        if not show_spectrum:
+            QTimer.singleShot(0, lambda: self.audio_panel.spectrumWidget.hide())
+
+        kv = self.audio_panel.kick_visualizer
+        if isinstance(kv, QWidget) and not show_beat:
+            QTimer.singleShot(0, kv.hide)
+
+    def _switch_workspace(self, workspace: WorkspaceTypes):
+        is_live = workspace == WorkspaceTypes.LIVE
+        if (
+            self.workspaces.currentIndex() == (0 if is_live else 1)
+            or self.view_menu is None
+        ):
+            return
+
+        if not is_live:
+            self._hidden_floating.clear()
+            for floating in self.dock_manager.floatingWidgets():
+                if floating.isVisible():
+                    self._hidden_floating.append(floating)
+                    floating.hide()
+
+        self.workspaces.setCurrentIndex(0 if is_live else 1)
+        self.view_menu.setEnabled(is_live)
+
+        if is_live:
+            for floating in self._hidden_floating:
+                floating.show()
+            self._hidden_floating.clear()
 
     def _show_about_dialog(self):
         self.about_dialog.exec()
