@@ -100,6 +100,7 @@ class LinuxTracksInfoTracker(AbstractTrackTracker):
         self._props: dict[str, PropertiesInterface] = {}
         self._status: dict[str, str] = {}
         self._active_player: str | None = None
+        self._scanning = False
 
     def start(self) -> None:
         asyncio.run_coroutine_threadsafe(self._init(), _loop)
@@ -137,9 +138,14 @@ class LinuxTracksInfoTracker(AbstractTrackTracker):
             return
 
         names: list[str] = await iface.call_list_names()
-        for name in names:
-            if name.startswith(MPRIS_PREFIX):
-                await self._attach_player(name)
+        self._scanning = True
+        try:
+            for name in names:
+                if name.startswith(MPRIS_PREFIX):
+                    await self._attach_player(name)
+        finally:
+            self._scanning = False
+            self._reevaluate_active_player()
 
     # ── Player management ─────────────────────────────────────────────────
 
@@ -169,8 +175,8 @@ class LinuxTracksInfoTracker(AbstractTrackTracker):
             self._props[name] = props
             self._status[name] = await player.get_playback_status()
 
-            self._reevaluate_active_player()
-            await self._emit_track_info_for(name, metadata=None)
+            if not self._scanning:
+                self._reevaluate_active_player()
 
         except TypeError:
             _log.error("Failed to attach player %r", name)
@@ -219,14 +225,16 @@ class LinuxTracksInfoTracker(AbstractTrackTracker):
         iface: str,
         changed: dict[str, Variant],
     ) -> None:
-        if iface != "org.mpris.MediaPlayer2.Player":
+        if iface != "org.mpris.MediaPlayer2.Player" or name not in self._players:
             return
 
         if "PlaybackStatus" in changed:
             raw_status = changed["PlaybackStatus"].value
             self._status[name] = raw_status if isinstance(raw_status, str) else ""
-            self._reevaluate_active_player()
-            if name == self._active_player:
+            previous = self._active_player
+            if not self._scanning:
+                self._reevaluate_active_player()
+            if name == self._active_player and previous == self._active_player:
                 self._emit_playback_status(name)
 
         if "Metadata" in changed and name == self._active_player:
@@ -239,7 +247,8 @@ class LinuxTracksInfoTracker(AbstractTrackTracker):
 
     async def _emit_full_state(self, name: str) -> None:
         await self._emit_track_info_for(name, metadata=None)
-        self._emit_playback_status(name)
+        if name == self._active_player:
+            self._emit_playback_status(name)
 
     async def _emit_track_info_for(
         self,
@@ -257,7 +266,7 @@ class LinuxTracksInfoTracker(AbstractTrackTracker):
                     return
                 raw = await player.get_metadata()
 
-            if not raw:
+            if not raw or name != self._active_player:
                 return
 
             info = TrackInfo(
