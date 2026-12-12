@@ -239,7 +239,7 @@ class MovingHeadController:
         if self._handle_flicker(packet):
             return
         if self.blackout:
-            self.device.sendCommand(RGB(0, 0, 0))
+            self.device.send_command(RGB(0, 0, 0))
             return
 
         if packet.audio_data:
@@ -271,9 +271,9 @@ class MovingHeadController:
             return False
         if packet.packet_status == PacketStatus.ON:
             # Flicker for 60s (stopped manually)
-            self.device.sendCommand(FlickerCommand(RGB(255, 255, 255), 60_000))
+            self.device.send_command(FlickerCommand(RGB(255, 255, 255), 60_000))
             return True
-        self.device.sendCommands([RGB(0, 0, 0)])
+        self.device.send_commands([RGB(0, 0, 0)])
         self._active_oneshot = None
         return False
 
@@ -302,7 +302,7 @@ class MovingHeadController:
         self.apply_random_style()
         if duration_ns > self.BREAK_FLASH_MIN_NS:
             self._hold_until_ns = now + int(extra_s * NS_PER_S)
-            self.device.sendCommand(
+            self.device.send_command(
                 FlickerCommand(RGB(255, 255, 255), (2 + extra_s) * 1000)
             )
 
@@ -359,7 +359,7 @@ class MovingHeadController:
         else:
             color_cmds = [color]
 
-        self.device.sendCommands([*color_cmds, frame["baseServo"], frame["topServo"]])
+        self.device.send_commands([*color_cmds, frame["baseServo"], frame["topServo"]])
 
     def _report_fps(self) -> None:
         now = now_ns()

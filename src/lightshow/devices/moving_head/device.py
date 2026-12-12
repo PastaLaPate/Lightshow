@@ -198,7 +198,7 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
         self.connect_socket()
         if not self.socket:
             return False
-        self.sendCommand(RGB(255, 255, 255))
+        self.send_command(RGB(255, 255, 255))
         # Start packet processing thread
         self._start_packet_thread()
         return True
@@ -253,12 +253,10 @@ class MovingHead(OutputDevice[MovingHeadSettings, MovingHeadRuntime]):
     def on_config_changed(self, field: str):
         self.controller.rebuild_animations()
 
-    # TODO: Rename this to lower case
-    def sendCommand(self, command: Command):
-        # print(command.toMHCommand())
+    def send_command(self, command: Command):
         self.send_message(command.serialize_udp())
 
-    def sendCommands(self, commands: list[Command]):
+    def send_commands(self, commands: list[Command]):
         commands_dicts = [command.serialize_udp() for command in commands]
         self.send_message(";".join(commands_dicts))
 
