@@ -60,6 +60,7 @@ class UIManager(QMainWindow):
 
         self.device_controller = DeviceController(audio_listener)
         self.audio_controller = AudioController(audio_listener, audio_handler)
+        self.audio_panel.handler_changed.connect(self._set_audio_handler)
 
         # Shortcuts:
         self.shortcut_map = ShortcutMap()
@@ -249,6 +250,15 @@ class UIManager(QMainWindow):
 
         global_config.apply(settings)
         global_config.save()
+
+    def _set_audio_handler(self, handler: QueuedAudioStreamHandler) -> None:
+        self.audio_handler = handler
+        self.audio_controller.audio_handler = handler
+        self.listener.stream_handler = handler
+        if self.listener.on_device_change not in handler.device_change_listeners:
+            handler.add_device_change_listener(self.listener.on_device_change)
+        if self.listener not in handler.pending_listeners:
+            handler.add_listener_on_init(self.listener)
 
     def _update_visualizations(self):
         """Update visualizations in real-time."""

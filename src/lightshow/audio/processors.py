@@ -15,6 +15,9 @@ class SpectrumProcessor(Processor):
         self.decay = decay
         self._prev = None
 
+    def reset(self) -> None:
+        self._prev = None
+
     @staticmethod
     def hz_to_bin(freq_hz, sample_rate, fft_size):
         return int(freq_hz * fft_size / sample_rate)

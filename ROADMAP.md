@@ -1,11 +1,8 @@
 # Roadmap
 
-Big goal: **premade concerts** — a mode next to live mode where a show is
-composed on a timeline (drag effects and colors onto per-device tracks,
-synced to a song) and played back without live audio analysis.
+Big goal: **premade concerts** — a mode next to live mode where a show is composed on a timeline (drag effects and colors onto per-device tracks, synced to a song) and played back without live audio analysis.
 
-Steps are ordered so each one ships on its own. The pre-existing items
-are kept and folded in where they belong.
+Steps are ordered so each one ships on its own. The pre-existing items are kept and folded in where they belong.
 
 ## Phase 1 — Audio foundations (source-agnostic listener)
 
@@ -27,8 +24,8 @@ that contract so detectors and device packets work unchanged.
   handler only implements `setup_device()` and `_create_capture()`.
   Headless contract checks: `scripts/debug_audio_pipeline.py`
   (synthetic checks + `--loopback` end-to-end probe).
-- Decode with `soundfile` to mono float32. Reconcile the file sample rate
-  with the processor and detector configuration; resampling is not implemented.
+- DONE Decode with `soundfile` to mono float32 and configure the processor
+  and detectors at the file's native sample rate; resampling is not needed.
 - DONE Play through the speaker with soundcard's blocking `player` in the
   capture thread and enqueue the same chunks. Measure and account for output
   buffering before relying on playback position as a precise timeline clock.
@@ -37,21 +34,22 @@ that contract so detectors and device packets work unchanged.
   what is analyzed.
 - DONE Transport primitives on the file capture and handler: play / stop /
   pause / resume / seek, plus `position` and `duration`.
-- Integrate the file handler into the audio panel and switch between file
+- DONE Integrate the file handler into the audio panel and switch between file
   and loopback sources. The existing test player uses Qt multimedia separately.
-- Reset detector history on seek and prevent stale in-flight samples from
-  reaching listeners after a seek completes.
-- Verify by extending `scripts/debug_audio_pipeline.py`: fake player
-  sink first, plus one short audible test (`--loopback` pattern).
+- DONE Reset processor and detector history on seek and prevent stale
+  in-flight samples from reaching listeners after a seek completes.
+- DONE Add a fake speaker probe to `scripts/debug_audio_pipeline.py` and an
+  optional audible file probe (`--file-audible`). Run the audible probe on a
+  machine with an output device to verify the local audio setup.
 
 ### 2. Transport UI
 
 - DONE Add a seekable progress slider to the separate test player.
 - DONE Progress bar + play/pause/seek on the audio panel for file playback.
-- Playback position exposed through `audio/events.py` so any widget
+- DONE Playback position exposed through `audio/events.py` so any widget
   (later: the timeline) can follow it.
-- Seeking is audible: moving through the file relocates the speaker
-  playback (fast jumps land on the new position, no silent cursor).
+- Seeking relocates speaker playback; verify this with the audible probe.
+  The output device can still play buffered audio briefly after a seek.
 
 ### 3. Pre-computed analysis track — limit at any time x
 

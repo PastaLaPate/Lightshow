@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import soundcard as sc
+import soundfile as sf
 
 from lightshow.audio.captures.file import FileAudioCapture
 from lightshow.audio.streams.base import QueuedAudioStreamHandler
@@ -41,6 +42,9 @@ class FileAudioStreamHandler(QueuedAudioStreamHandler):
 
     def setup_device(self) -> None:
         """Resolve the soundcard target speaker. Also checks the music path exists"""
+        if not self.path.is_file():
+            raise FileNotFoundError(f"Music file not found: {self.path}")
+        self.sample_rate = sf.info(self.path).samplerate
         if self._play_to:
             try:
                 speaker: sc._Speaker = (
@@ -60,9 +64,6 @@ class FileAudioStreamHandler(QueuedAudioStreamHandler):
             except Exception as e:
                 self.logger.error(f"setup_device failed: {e}")
                 raise
-        if not self.path.exists():
-            self.logger.error(f"Music file not found: {self.path!s}")
-            raise FileNotFoundError("Music file not found")
 
     def _create_capture(self, processor: Processor) -> FileAudioCapture:
         return FileAudioCapture(

@@ -10,6 +10,7 @@ from lightshow.audio import detectors
 from lightshow.audio.detectors.methods.percentil import Percentile
 from lightshow.audio.processors import SpectrumProcessor
 from lightshow.audio.streams import LoopbackAudioStreamHandler
+from lightshow.audio.streams.file import FileAudioStreamHandler
 from lightshow.audio.types import AAudioStreamHandler, AudioListener
 from lightshow.core import config
 from lightshow.core.config import (
@@ -70,6 +71,8 @@ class MainAudioListener(AudioListener):
             self.gui_bridge.clear_visualizer_signal.connect(self.kick_visualizer.clear)
 
     def on_track_changed(self, player_name: str, infos: TrackInfo) -> None:
+        if isinstance(self.stream_handler, FileAudioStreamHandler):
+            return
         if infos.title:
             self.logger.info(f"Now playing {infos.title} ! (By {infos.artist})")
             self.send_packet_to_devices(
@@ -83,6 +86,8 @@ class MainAudioListener(AudioListener):
     def on_playback_status_changed(
         self, player_name: str, status: PlaybackStatus
     ) -> None:
+        if isinstance(self.stream_handler, FileAudioStreamHandler):
+            return
         self.logger.info(f"New playback status: {status.name}")
 
         if status == PlaybackStatus.PAUSED:

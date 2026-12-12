@@ -9,7 +9,7 @@ import soundcard as sc
 import soundfile as sf
 
 from lightshow.audio.captures.base import PlaybackState, QueuedAudioCapture
-from lightshow.audio.types import AAudioStreamHandler, Processor
+from lightshow.audio.types import AAudioStreamHandler, AudioListener, Processor
 from lightshow.core.events import notifications
 
 
@@ -116,7 +116,17 @@ class FileAudioCapture(QueuedAudioCapture):
             if self.state == PlaybackState.EOF:
                 self.state = PlaybackState.PAUSED
             self.clear_buffers()
+            self.processor.reset()
+            for listener in self.listeners:
+                if isinstance(listener, AudioListener):
+                    listener.clear_state()
             self._condition.notify_all()
+
+    def process_queued_samples(self, max_per_frame: int = 25) -> None:
+        # Serialize seek with processing and listener dispatch: after seek returns,
+        # no chunk from the previous position can still be delivered.
+        with self._condition:
+            super().process_queued_samples(max_per_frame)
 
     def _capture_loop(self) -> None:
         self.logger.info("File capture thread started")

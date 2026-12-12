@@ -1,20 +1,27 @@
 import threading
+from pathlib import Path
 from typing import Any
 
 import soundcard
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSlider,
     QSplitter,
     QVBoxLayout,
     QWidget,
 )
 
+from lightshow.audio.captures.base import PlaybackState
+from lightshow.audio.captures.file import FileAudioCapture
 from lightshow.audio.events import audio_events
-from lightshow.audio.types import AAudioStreamHandler, AudioDevice
+from lightshow.audio.streams.base import QueuedAudioStreamHandler
+from lightshow.audio.streams.file import FileAudioStreamHandler
+from lightshow.audio.types import AudioDevice
 from lightshow.core.config import _Settings, global_config
 from lightshow.core.logger import Logger
 from lightshow.gui.panels.logs import Logs
@@ -29,10 +36,12 @@ logger = Logger.for_class("AudioPanel")
 class AudioPanel(BasePanel):
     """Panel for audio stream control and visualization."""
 
+    handler_changed = Signal(object)
+
     def __init__(
         self,
         listener,
-        audio_handler: AAudioStreamHandler,
+        audio_handler: QueuedAudioStreamHandler,
     ):
         super().__init__()
 
@@ -41,6 +50,9 @@ class AudioPanel(BasePanel):
         listener.track_tracker.add_track_changed_listener(self._on_track_changed)
 
         self.audio_handler = audio_handler
+        self._loopback_handler = audio_handler
+        self._file_path: Path | None = None
+        self._starting = False
         self.audio_devices: dict[
             str, dict
         ] = {}  # Name -> Serialized device info (id, is_loopback, etc)
@@ -93,12 +105,17 @@ class AudioPanel(BasePanel):
         # Control buttons and combo
         controls_layout = QHBoxLayout()
 
+        self.source_combo = QComboBox()
+        self.source_combo.addItems(["Live input", "Audio file"])
+        self.source_combo.currentIndexChanged.connect(self._source_changed)
+        controls_layout.addWidget(self.source_combo)
+
         self.stream_button = QPushButton("Start Stream")
         self.stream_button.clicked.connect(self._stream_button_callback)
         controls_layout.addWidget(self.stream_button)
 
-        device_label = QLabel("Audio Device:")
-        controls_layout.addWidget(device_label)
+        self.device_label = QLabel("Audio Device:")
+        controls_layout.addWidget(self.device_label)
 
         self.device_combo = QComboBox()
         self.device_combo.addItems(list(self.audio_devices.keys()))
@@ -121,6 +138,31 @@ class AudioPanel(BasePanel):
         controls_layout.addWidget(self.test_player)
 
         self.topLayout.addLayout(controls_layout)
+
+        self.file_controls = QWidget()
+        file_layout = QHBoxLayout(self.file_controls)
+        file_layout.setContentsMargins(0, 0, 0, 0)
+        self.file_button = QPushButton("Choose audio file…")
+        self.file_button.clicked.connect(self._choose_file)
+        file_layout.addWidget(self.file_button)
+        self.file_pause = QPushButton("Play")
+        self.file_pause.clicked.connect(self._toggle_file_pause)
+        file_layout.addWidget(self.file_pause)
+        self.file_stop = QPushButton("Stop")
+        self.file_stop.clicked.connect(self._stop_file)
+        file_layout.addWidget(self.file_stop)
+        self.file_progress = QSlider(Qt.Orientation.Horizontal)
+        self.file_progress.setRange(0, 0)
+        self.file_progress.sliderReleased.connect(self._seek_file)
+        file_layout.addWidget(self.file_progress, 1)
+        self.file_time = QLabel("0:00 / 0:00")
+        file_layout.addWidget(self.file_time)
+        self.topLayout.addWidget(self.file_controls)
+        self.file_controls.hide()
+        self.file_timer = QTimer(self)
+        self.file_timer.timeout.connect(self._update_file_transport)
+        self.file_timer.start(100)
+        self._update_file_transport()
 
         self.playing_label = QLabel("No track playing")
         self.topLayout.addWidget(self.playing_label)
@@ -160,19 +202,146 @@ class AudioPanel(BasePanel):
     def _stream_button_callback(self):
         """Handle stream button clicks."""
         if not self.is_streaming:
-            ui_signals.audio_req.start_stream.emit()
+            self._start_handler(self._loopback_handler)
         else:
             ui_signals.audio_req.stop_stream.emit()
 
+    def _start_handler(self, handler: QueuedAudioStreamHandler) -> None:
+        assert self.stream_button is not None
+        self.audio_handler = handler
+        self.handler_changed.emit(handler)
+        self._starting = True
+        self.stream_button.setEnabled(False)
+        self.source_combo.setEnabled(False)
+        self.file_button.setEnabled(False)
+        self._update_file_transport()
+        ui_signals.audio_req.start_stream.emit()
+
     def _on_stream_status_changed(self, status: bool):
         self.is_streaming = status
+        self._starting = False
+        if not status and isinstance(self.audio_handler, FileAudioStreamHandler):
+            audio_events.playback_position_changed.emit(0.0, 0.0)
         if self.stream_button and self.device_combo:
             self.stream_button.setText("Stop Stream" if status else "Start Stream")
-            self.device_combo.setEnabled(not status)
+            self.stream_button.setEnabled(True)
+            self.device_combo.setEnabled(
+                not status and self.source_combo.currentIndex() == 0
+            )
+            self.source_combo.setEnabled(not status)
+            self.file_button.setEnabled(not status)
+            self._update_file_transport()
+
+    def _source_changed(self) -> None:
+        assert (
+            self.stream_button is not None
+            and self.device_combo is not None
+            and self.test_player is not None
+        )
+        is_file = self.source_combo.currentIndex() == 1
+        self.file_controls.setVisible(is_file)
+        self.stream_button.setVisible(not is_file)
+        self.device_label.setVisible(not is_file)
+        self.device_combo.setVisible(not is_file)
+        self.test_player.setVisible(not is_file)
+        self.device_combo.setEnabled(not is_file and not self.is_streaming)
+        self._update_file_transport()
+
+    def _choose_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Choose audio file",
+            "",
+            "Audio files (*.wav *.mp3 *.flac *.ogg);;All files (*)",
+        )
+        if path:
+            self._file_path = Path(path)
+            self.file_button.setText(self._file_path.name)
+            self.file_button.setToolTip(path)
+            self._update_file_transport()
+
+    def _toggle_file_pause(self) -> None:
+        handler = self.audio_handler
+        if not self.is_streaming:
+            if self._file_path is None or self._starting:
+                return
+            device = global_config.audio_device
+            output = (
+                device.name if device.is_loopback and not device.is_default else True
+            )
+            self._start_handler(
+                FileAudioStreamHandler(
+                    self._loopback_handler.processor_class,
+                    global_config,
+                    self._file_path,
+                    play_to=output or True,
+                )
+            )
+            return
+        if not isinstance(handler, FileAudioStreamHandler) or not isinstance(
+            handler.audio_capture, FileAudioCapture
+        ):
+            return
+        if handler.audio_capture.state == PlaybackState.PLAYING:
+            handler.pause()
+        else:
+            handler.play()
+        self._update_file_transport()
+
+    def _stop_file(self) -> None:
+        if self.is_streaming and isinstance(self.audio_handler, FileAudioStreamHandler):
+            ui_signals.audio_req.stop_stream.emit()
+
+    def _seek_file(self) -> None:
+        if (
+            isinstance(self.audio_handler, FileAudioStreamHandler)
+            and self.audio_handler.audio_capture
+        ):
+            self.audio_handler.seek(self.file_progress.value() / 1000)
+            self._update_file_transport()
+
+    def _update_file_transport(self) -> None:
+        handler = self.audio_handler
+        capture = (
+            handler.audio_capture
+            if isinstance(handler, FileAudioStreamHandler)
+            else None
+        )
+        active = self.is_streaming and isinstance(capture, FileAudioCapture)
+        self.file_pause.setEnabled(
+            not self._starting and (active or self._file_path is not None)
+        )
+        self.file_stop.setEnabled(active and not self._starting)
+        self.file_progress.setEnabled(active)
+        if (
+            not active
+            or not isinstance(handler, FileAudioStreamHandler)
+            or not isinstance(capture, FileAudioCapture)
+        ):
+            self.file_pause.setText("Play")
+            self.file_progress.setValue(0)
+            self.file_progress.setRange(0, 0)
+            self.file_time.setText("0:00 / 0:00")
+            return
+        position, duration = handler.position, handler.duration
+        self.file_progress.setMaximum(round(duration * 1000))
+        if not self.file_progress.isSliderDown():
+            self.file_progress.setValue(round(position * 1000))
+        self.file_pause.setText(
+            "Pause" if capture.state == PlaybackState.PLAYING else "Play"
+        )
+
+        def display(seconds: float) -> str:
+            minutes, seconds = divmod(int(seconds), 60)
+            return f"{minutes}:{seconds:02d}"
+
+        self.file_time.setText(f"{display(position)} / {display(duration)}")
+        audio_events.playback_position_changed.emit(position, duration)
 
     def _on_test_playing_changed(self, playing: bool) -> None:
         if self.stream_button:
             self.stream_button.setEnabled(not playing)
+            self.source_combo.setEnabled(not playing and not self.is_streaming)
 
     def _device_selection_callback(self):
         """Handle audio device selection."""

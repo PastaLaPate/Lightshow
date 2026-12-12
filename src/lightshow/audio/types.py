@@ -88,6 +88,10 @@ class Processor(ABC):
         super().__init__()
 
     @abstractmethod
+    def reset(self) -> None:
+        pass
+
+    @abstractmethod
     def process(self, data: np.ndarray) -> AudioData:
         pass
 
@@ -164,6 +168,10 @@ class AudioListener(ABC):
         self.channels = capture.channels
         self.chunk_size = capture.chunk_size
         self.sample_rate = capture.sample_rate
+
+    @abstractmethod
+    def clear_state(self) -> None:
+        pass
 
     @abstractmethod
     def __call__(self, data: AudioData) -> bool:

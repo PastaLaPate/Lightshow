@@ -20,15 +20,21 @@ Usage:
 
 import argparse
 import sys
+import tempfile
 import threading
 import time
+from pathlib import Path
+from typing import cast
 
 import numpy as np
 import soundcard as sc
+import soundfile as sf
 
 from lightshow.audio.data import AudioData
 from lightshow.audio.processors import SpectrumProcessor
 from lightshow.audio.streams import (
+    FileAudioCapture,
+    FileAudioStreamHandler,
     LoopbackAudioCapture,
     LoopbackAudioStreamHandler,
     QueuedAudioCapture,
@@ -60,6 +66,9 @@ class PassthroughProcessor(Processor):
 
     def process(self, data: np.ndarray) -> AudioData:
         return AudioData(data)
+
+    def reset(self) -> None:
+        pass
 
 
 def make_capture() -> QueuedAudioCapture:
@@ -201,6 +210,62 @@ def test_handler_mechanics() -> None:
     handler.close()
 
 
+def test_file_playback(audible: bool = False) -> None:
+    class FakePlayer:
+        def __init__(self) -> None:
+            self.chunks: list[np.ndarray] = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def play(self, data: np.ndarray) -> None:
+            self.chunks.append(data.copy())
+            time.sleep(len(data) / 8000)
+
+    class FakeSpeaker:
+        def __init__(self) -> None:
+            self.sink = FakePlayer()
+
+        def player(self, *_args):
+            return self.sink
+
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "probe.wav"
+        sf.write(path, np.r_[np.full(8000, 0.1), np.full(8000, 0.6)], 8000)
+        handler = FileAudioStreamHandler(SpectrumProcessor, global_config, path, False)
+        handler.setup_device()
+        check("file sample rate configures processor", handler.sample_rate == 8000)
+        fake = FakeSpeaker()
+        speaker = sc.default_speaker() if audible else fake
+        capture = FileAudioCapture(
+            PassthroughProcessor(400, 8000),
+            handler,
+            path,
+            speaker=cast(sc._Speaker, speaker),
+            chunk_size=400,
+            sample_rate=8000,
+        )
+        capture.play()
+        time.sleep(0.13)
+        capture.pause()
+        capture.seek(1.2)
+        check("seek clears queued audio", capture.sample_queue.empty())
+        capture.resume()
+        time.sleep(0.15)
+        capture.pause()
+        check("file position advances after seek", capture.position >= 1.2)
+        if not audible:
+            check(
+                "fake speaker receives audio after seek",
+                any(np.mean(chunk) > 0.5 for chunk in fake.sink.chunks),
+            )
+        capture.stop()
+        check("file stop resets position", capture.position == 0)
+
+
 def test_real_loopback(seconds: float) -> None:
     handler = LoopbackAudioStreamHandler(SpectrumProcessor, global_config)
     treated: list[AudioData] = []
@@ -271,6 +336,11 @@ def main() -> None:
         action="store_true",
         help="also run a short audible loopback capture test (plays a quiet 1s tone)",
     )
+    parser.add_argument(
+        "--file-audible",
+        action="store_true",
+        help="play the file probe through the default speaker",
+    )
     args = parser.parse_args()
 
     test_conditioning()
@@ -278,6 +348,7 @@ def main() -> None:
     test_dispatch()
     test_clear_buffers()
     test_handler_mechanics()
+    test_file_playback(audible=args.file_audible)
     if args.loopback:
         test_real_loopback(seconds=2.5)
 
