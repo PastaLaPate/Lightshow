@@ -37,7 +37,10 @@ class DeviceHeader(QWidget):
         self._status = DeviceStatus.DISCONNECTED
 
         layout = QHBoxLayout()
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setSpacing(8)
+        style.mark(self, "device-header")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         self.status_circle = StatusCircle()
         self.status_circle.setFixedHeight(16)
@@ -57,11 +60,13 @@ class DeviceHeader(QWidget):
         style.mark(name_hint, "dim")
         name_layout.addWidget(name_hint)
 
+        self.connect_btn = QPushButton()
         self.device_type = Badge("Moving Head", QColor(100, 100, 100))
 
         layout.addWidget(self.status_circle)
         layout.addLayout(name_layout)
         layout.addStretch()
+        layout.addWidget(self.connect_btn)
         layout.addWidget(self.device_type)
         self.setLayout(layout)
 
@@ -150,9 +155,9 @@ class DeviceDetailsPanel(BasePanel):
         self.destroyed.connect(lambda *_: [unsubscribe() for unsubscribe in unsubs])
 
         self._connect_button_messages_dict: dict[DeviceStatus, str] = {
-            DeviceStatus.DISCONNECTED: "Connect to device",
-            DeviceStatus.CONNECTING: "Connecting to device",
-            DeviceStatus.CONNECTED: "Disconnect from device",
+            DeviceStatus.DISCONNECTED: "Connect",
+            DeviceStatus.CONNECTING: "Connecting...",
+            DeviceStatus.CONNECTED: "Disconnect",
         }
 
         ui_signals.selection.device.connect(self._on_device_selected)
@@ -163,14 +168,18 @@ class DeviceDetailsPanel(BasePanel):
     def create_qt_ui(self, layout: QVBoxLayout):
         """Create the device details panel UI elements."""
         style.mark(self, "panel")
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         # Placeholder
         self.placeholder_label = QLabel("Select a device to see its details.")
         self.placeholder_label.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.placeholder_label.setContentsMargins(10, 10, 10, 10)
 
         props_widget = QWidget()
         props_widget.setContentsMargins(0, 0, 0, 0)
         props_layout = QVBoxLayout()
         props_layout.setContentsMargins(0, 0, 0, 0)
+        props_layout.setSpacing(0)
 
         self.device_header = DeviceHeader()
         self.device_header.device_renamed.connect(self.rename_device)
@@ -180,12 +189,11 @@ class DeviceDetailsPanel(BasePanel):
 
         self._runtime_changed.connect(self._set_runtime_value)
 
-        self.connect_btn = QPushButton()
+        self.connect_btn = self.device_header.connect_btn
         self.connect_btn.clicked.connect(self.connect_device)
 
         props_layout.addWidget(self.device_header)
-        props_layout.addWidget(self.device_props)
-        props_layout.addWidget(self.connect_btn)
+        props_layout.addWidget(self.device_props, 1)
 
         props_widget.setLayout(props_layout)
 

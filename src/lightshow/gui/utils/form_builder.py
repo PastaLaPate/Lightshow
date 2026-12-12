@@ -133,6 +133,7 @@ class SpinnerFactory(RangedNumberFactory[int, QSpinBox]):
     def construct(self, spec: FieldSpec, on_changed: Callable[[int], None]) -> QSpinBox:
         c = spec.constraints
         w = QSpinBox()
+        w.lineEdit().setTextMargins(style.theme.input_pad_h, 0, 0, 0)
         # Use GT (exclusive) or GE (inclusive) for minimum
         min_val = c.get("gt", c.get("ge", -(2**31)))
         if isinstance(min_val, float):
@@ -155,6 +156,7 @@ class FloatFactory(RangedNumberFactory[float, QDoubleSpinBox]):
     ) -> QDoubleSpinBox:
         c = spec.constraints
         w = QDoubleSpinBox()
+        w.lineEdit().setTextMargins(style.theme.input_pad_h, 0, 0, 0)
         # Use GT (exclusive) or GE (inclusive) for minimum
         min_val = c.get("gt", c.get("ge", -1e12))
         w.setRange(min_val, c.get("le", c.get("lt", 1e12)))

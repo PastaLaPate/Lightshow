@@ -33,7 +33,7 @@ class SectionedView(QWidget):
         self._scroll.viewport().setAutoFillBackground(False)
 
         self._outer = QVBoxLayout(self)
-        self._outer.setContentsMargins(2, 2, 2, 2)
+        self._outer.setContentsMargins(0, 0, 0, 0)
         self._outer.addWidget(self._scroll)
 
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -53,8 +53,8 @@ class SectionedView(QWidget):
 
         self._content = QWidget()
         self._root_layout = QVBoxLayout(self._content)
-        self._root_layout.setContentsMargins(0, 0, 4, 0)
-        self._root_layout.setSpacing(2)
+        self._root_layout.setContentsMargins(0, 0, 0, 0)
+        self._root_layout.setSpacing(0)
 
         self._scroll.setWidget(self._content)
         self._content.setAutoFillBackground(False)
@@ -88,12 +88,16 @@ class SectionedView(QWidget):
         self, category: str, label: str, widget: QWidget, runtime: bool = False
     ) -> None:
         path = tuple(p.strip() for p in category.split("/"))
+        section = self._section(path, runtime)
+        section.form.setContentsMargins(8 + 12 * min(len(path) - 1, 3), 3, 8, 3)
+        label_widget = QLabel(label)
+        label_widget.setMinimumHeight(
+            style.theme.row_min_height + 2 * style.theme.input_pad_v + 5
+        )
         if runtime:
-            label_widget = QLabel(label)
             style.mark(label_widget, "dim")
-            self._section(path, runtime).form.addRow(label_widget, widget)
-        else:
-            self._section(path).form.addRow(label, widget)
+        section.form.addRow(label_widget, widget)
+        section.form.setAlignment(widget, Qt.AlignmentFlag.AlignVCenter)
 
     def _finish(self) -> None:
         if self._root_layout is not None:

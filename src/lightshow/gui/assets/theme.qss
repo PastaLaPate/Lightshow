@@ -411,6 +411,11 @@ QWidget[role="panel"] {
   border-radius: ${radius}px;
 }
 
+QWidget[role="device-header"] {
+  background: $window;
+  border-bottom: 1px solid $input_border;
+}
+
 QWidget[role="section-content"] {
   background: transparent;
   border: none;
@@ -419,7 +424,7 @@ QWidget[role="section-content"] {
 /* ---------- collapsible headers ---------- */
 QToolButton[role="section-header"] {
   border: none;
-  border-radius: ${radius_small}px;
+  border-radius: 0;
   padding: 4px 6px;
   text-align: left;
   font-weight: 600;
@@ -429,6 +434,18 @@ QToolButton[role="section-header"] {
 
 QToolButton[role="section-header"][level="0"] {
   background: $header_top;
+}
+
+QToolButton[role="section-header"][depth="1"] {
+  padding-left: 18px;
+}
+
+QToolButton[role="section-header"][depth="2"] {
+  padding-left: 30px;
+}
+
+QToolButton[role="section-header"][depth="3"] {
+  padding-left: 42px;
 }
 
 QToolButton[role="section-header"]:hover {
@@ -481,6 +498,14 @@ QComboBox:disabled {
 
 QLineEdit:read-only {
   color: $text_dim;
+}
+
+/* Spin boxes provide the frame for their internal editor. */
+QAbstractSpinBox QLineEdit {
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-height: 0;
 }
 
 /* ---------- buttons ---------- */

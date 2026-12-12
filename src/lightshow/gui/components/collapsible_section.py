@@ -30,7 +30,7 @@ class CollapsibleSection(QWidget):
         self._level = level
 
         self.header = QToolButton()
-        style.mark(self.header, "section-header", level=level)
+        style.mark(self.header, "section-header", level=level, depth=min(level, 3))
         self.header.setText(title)
         self.header.setCheckable(True)
         self.header.setChecked(expanded)
@@ -56,8 +56,8 @@ class CollapsibleSection(QWidget):
         style.mark(self.content, "section-content")
 
         body = QVBoxLayout(self.content)
-        body.setContentsMargins(8 if level else 6, 2, 2, 2)
-        body.setSpacing(2)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
 
         self.form = QFormLayout()  # section's fields
         self.form.setContentsMargins(0, 0, 0, 0)
@@ -65,14 +65,14 @@ class CollapsibleSection(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         self.form.setFieldGrowthPolicy(
-            QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
         )
         self._apply_metrics(style.theme)
         body.addLayout(self.form)
 
         self.children_layout = QVBoxLayout()
         self.children_layout.setContentsMargins(0, 0, 0, 0)
-        self.children_layout.setSpacing(2)
+        self.children_layout.setSpacing(0)
         body.addLayout(self.children_layout)
 
         root = QVBoxLayout(self)
